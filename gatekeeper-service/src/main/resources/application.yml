@@ -1,0 +1,81 @@
+spring:
+  application:
+    name: gatekeeper
+  web:
+    resources:
+      # 禁止默认将 classpath:/static/ 映射到根路径，管理页仅通过 /gatekeeper-admin 访问
+      add-mappings: false
+  datasource:
+    # SQLite
+    driver-class-name: org.sqlite.JDBC
+    url: jdbc:sqlite:./data/gateway.db
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+
+server:
+  port: 8080
+  ssl:
+    enabled: true
+    certificate: ./data/cert/server.crt
+    certificate-private-key: ./data/cert/server.key
+  compression:
+    enabled: true
+    min-response-size: 10KB
+
+# MyBatis-Plus
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.voisen.gatekeeper.entity
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+# Admin session
+gateway:
+  admin:
+    token-expire-hours: 6
+    login-max-failures: 6
+    login-lock-duration: 10m
+    session-cleanup-interval: 1h
+  # Logging
+  logging:
+    access:
+      enabled: true
+      max-body-length: 8192
+    live:
+      buffer-size: 5000
+  response-compression:
+    min-bytes: 1024
+    content-types:
+      - application/json
+      - application/xml
+      - text/xml
+      - text/html
+      - text/css
+      - application/javascript
+      - text/javascript
+  # System monitor (background collector runs regardless of frontend login)
+  monitor:
+    history-window: 30m
+    sample-interval: 2s
+  # Route auth token cache (L1 local + optional L2 Redis)
+  auth:
+    cache:
+      local-max-size: 10000
+      require-ttl: true
+      max-ttl: 24h
+      redis-enabled: false
+      # spring.data.redis.host=127.0.0.1
+      # spring.data.redis.port=6379
+      # gateway.auth.cache.redis-enabled=true

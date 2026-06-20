@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: gateway-test
+
+server:
+  servlet:
+    context-path: /test
+  port: 8888
+

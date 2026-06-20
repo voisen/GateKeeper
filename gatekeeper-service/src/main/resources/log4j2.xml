@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Log4j2 配置文件 - GateKeeper 日志系统 -->
+<!-- monitorInterval: 每隔 30 秒自动重新加载配置文件，支持热更新 -->
+<Configuration packages="com.voisen.gatekeeper.logging" monitorInterval="30">
+
+    <!-- ======================== 全局属性定义 ======================== -->
+    <Properties>
+        <!-- 日志文件存放目录 -->
+        <Property name="LOG_DIR">data/logs</Property>
+        <!-- 日志输出格式：时间 [线程名] 日志级别 日志器名称 - 消息内容 换行 -->
+        <Property name="PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n</Property>
+    </Properties>
+
+    <!-- ======================== Appender（日志输出目标）定义 ======================== -->
+    <Appenders>
+        <!-- 控制台输出：直接打印到标准输出流 -->
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${PATTERN}"/>
+        </Console>
+
+        <!-- 管理员审计日志：滚动文件 -->
+        <!-- 写入 logs/admin-audit.log，每天/达到条件时压缩归档 -->
+        <RollingFile name="AdminAuditRolling"
+                     fileName="${LOG_DIR}/admin-audit.log"
+                     filePattern="${LOG_DIR}/admin-audit-%d{yyyy-MM-dd}.log.gz">
+            <PatternLayout pattern="${PATTERN}"/>
+            <!-- 滚动策略：每天零点触发 + 文件超过 128MB 触发 -->
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+                <SizeBasedTriggeringPolicy size="128MB"/>
+            </Policies>
+            <!-- 保留策略：最多保留 60 个归档文件，并附加清理规则 -->
+            <DefaultRolloverStrategy max="60">
+                <!-- 自动清理：匹配 admin-audit-*.log.gz，超过 60 天或累计超过 10GB 的旧文件将被删除 -->
+                <Delete basePath="${LOG_DIR}" maxDepth="1">
+                    <IfFileName glob="admin-audit-*.log.gz"/>
+                    <IfLastModified age="60d"/>
+                    <IfAccumulatedFileSize exceeds="10GB"/>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+
+        <!-- 网关访问日志：滚动文件 -->
+        <RollingFile name="AccessRolling"
+                     fileName="${LOG_DIR}/gateway-access.log"
+                     filePattern="${LOG_DIR}/gateway-access-%d{yyyy-MM-dd}.log.gz">
+            <PatternLayout pattern="${PATTERN}"/>
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+                <SizeBasedTriggeringPolicy size="128MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="60">
+                <Delete basePath="${LOG_DIR}" maxDepth="1">
+                    <IfFileName glob="gateway-access-*.log.gz"/>
+                    <IfLastModified age="60d"/>
+                    <IfAccumulatedFileSize exceeds="10GB"/>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+
+        <!-- 应用运行日志：滚动文件（主日志） -->
+        <RollingFile name="AppRolling"
+                     fileName="${LOG_DIR}/gateway.log"
+                     filePattern="${LOG_DIR}/gateway-%d{yyyy-MM-dd}.log.gz">
+            <PatternLayout pattern="${PATTERN}"/>
+            <Policies>
+                <!-- 每天零点触发滚动 -->
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+                <!-- 单个文件超过 256MB 也触发滚动 -->
+                <SizeBasedTriggeringPolicy size="256MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="60">
+                <Delete basePath="${LOG_DIR}" maxDepth="1">
+                    <IfFileName glob="gateway-*.log.gz"/>
+                    <IfLastModified age="60d"/>
+                    <IfAccumulatedFileSize exceeds="10GB"/>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+
+        <!-- LiveLog（自定义实时日志推送，用于 Kun GUI 实时展示） -->
+        <LiveLog name="LiveLog"/>
+    </Appenders>
+
+    <!-- ======================== Logger（日志器）配置 ======================== -->
+    <Loggers>
+        <!-- 管理员审计日志专用 Logger -->
+        <!-- additivity="false" 表示日志不会向上传递给 Root Logger，避免重复输出 -->
+        <Logger name="GATEWAY_ADMIN_AUDIT" level="INFO" additivity="false">
+            <AppenderRef ref="AdminAuditRolling"/>
+            <AppenderRef ref="LiveLog"/>
+        </Logger>
+
+        <!-- 网关访问日志专用 Logger -->
+        <Logger name="GATEWAY_ACCESS" level="INFO" additivity="false">
+            <AppenderRef ref="AccessRolling"/>
+            <AppenderRef ref="LiveLog"/>
+        </Logger>
+
+        <!-- 根 Logger：所有未匹配到专用 Logger 的日志默认由 Root 处理 -->
+        <Root level="INFO">
+            <!-- 输出到控制台 + 主日志文件 + 实时日志 -->
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="AppRolling"/>
+            <AppenderRef ref="LiveLog"/>
+        </Root>
+    </Loggers>
+</Configuration>

@@ -1,0 +1,309 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Download, Plus, Refresh, Upload } from '@element-plus/icons-vue'
+import PageHeader from '@/components/PageHeader.vue'
+import DeleteConfirmDialog from '@/components/DeleteConfirmDialog.vue'
+import {
+  createRoute,
+  deleteRoute,
+  exportRoutes,
+  importRoutes,
+  listRoutes,
+  refreshRoutes,
+  updateRoute,
+  updateRouteStatus,
+  type RouteExportDocument,
+} from '@/api/routes'
+import type { Route, RouteCreatePayload } from '@/types'
+import { tableHeaderStyle } from '@/utils/table'
+import RouteFormDrawer from './RouteFormDrawer.vue'
+
+const loading = ref(false)
+const refreshing = ref(false)
+const exporting = ref(false)
+const importing = ref(false)
+const routes = ref<Route[]>([])
+const selectedRoutes = ref<Route[]>([])
+const drawerVisible = ref(false)
+const editingRoute = ref<Route | null>(null)
+const deleteDialogVisible = ref(false)
+const deleteTarget = ref<Route | null>(null)
+const deleteLoading = ref(false)
+const importInputRef = ref<HTMLInputElement>()
+
+function protocolLabel(protocol: string) {
+  return protocol === 'RPC' ? 'RPC 转发' : 'HTTP 代理'
+}
+
+function protocolTagType(protocol: string): 'primary' | 'warning' {
+  return protocol === 'RPC' ? 'warning' : 'primary'
+}
+
+function handleSelectionChange(rows: Route[]) {
+  selectedRoutes.value = rows
+}
+
+async function loadRoutes() {
+  loading.value = true
+  try {
+    routes.value = await listRoutes()
+    selectedRoutes.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function openCreate() {
+  editingRoute.value = null
+  drawerVisible.value = true
+}
+
+function openEdit(route: Route) {
+  editingRoute.value = route
+  drawerVisible.value = true
+}
+
+async function handleSubmit(payload: RouteCreatePayload, isEdit: boolean) {
+  if (isEdit && editingRoute.value) {
+    await updateRoute(editingRoute.value.routeId, payload)
+    ElMessage.success('路由已更新')
+  } else {
+    await createRoute(payload)
+    ElMessage.success('路由已创建')
+  }
+  drawerVisible.value = false
+  await loadRoutes()
+}
+
+async function handleToggleStatus(route: Route) {
+  await updateRouteStatus(route.routeId, !route.enabled)
+  ElMessage.success(route.enabled ? '已禁用' : '已启用')
+  await loadRoutes()
+}
+
+function openDelete(route: Route) {
+  deleteTarget.value = route
+  deleteDialogVisible.value = true
+}
+
+async function confirmDelete() {
+  if (!deleteTarget.value) return
+  deleteLoading.value = true
+  try {
+    await deleteRoute(deleteTarget.value.routeId)
+    ElMessage.success('已删除')
+    deleteDialogVisible.value = false
+    await loadRoutes()
+  } finally {
+    deleteLoading.value = false
+  }
+}
+
+async function handleRefresh() {
+  refreshing.value = true
+  try {
+    await refreshRoutes()
+    ElMessage.success('运行时路由已刷新')
+  } finally {
+    refreshing.value = false
+  }
+}
+
+function downloadJson(filename: string, data: unknown) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+async function handleExport() {
+  if (selectedRoutes.value.length === 0) {
+    try {
+      await ElMessageBox.confirm('未选择路由，将导出全部路由配置，是否继续？', '导出配置', {
+        confirmButtonText: '导出全部',
+        cancelButtonText: '取消',
+        type: 'info',
+      })
+    } catch {
+      return
+    }
+  }
+
+  exporting.value = true
+  try {
+    const routeIds = selectedRoutes.value.map((item) => item.routeId)
+    const document = await exportRoutes(routeIds)
+    const suffix = routeIds.length > 0 ? `${routeIds.length}-routes` : 'all-routes'
+    downloadJson(`gateway-routes-${suffix}-${Date.now()}.json`, document)
+    ElMessage.success(`已导出 ${document.routes.length} 条路由`)
+  } finally {
+    exporting.value = false
+  }
+}
+
+function openImport() {
+  importInputRef.value?.click()
+}
+
+async function handleImportFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+
+  importing.value = true
+  try {
+    const text = await file.text()
+    const parsed = JSON.parse(text) as RouteExportDocument | { routes?: RouteCreatePayload[] }
+    const routesToImport = Array.isArray(parsed)
+      ? (parsed as RouteCreatePayload[])
+      : parsed.routes
+    if (!routesToImport?.length) {
+      ElMessage.warning('导入文件中没有路由配置')
+      return
+    }
+
+    let overwrite = false
+    try {
+      await ElMessageBox.confirm(
+        `将导入 ${routesToImport.length} 条路由。若 routeId 已存在，是否覆盖更新？`,
+        '导入配置',
+        {
+          distinguishCancelAndClose: true,
+          confirmButtonText: '覆盖已存在',
+          cancelButtonText: '跳过已存在',
+          type: 'warning',
+        },
+      )
+      overwrite = true
+    } catch (action) {
+      if (action === 'close') return
+    }
+
+    const result = await importRoutes(routesToImport, overwrite)
+    const summary = `新增 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}`
+    if (result.errors.length > 0) {
+      ElMessage.warning(`${summary}；${result.errors.length} 条失败`)
+    } else {
+      ElMessage.success(`导入完成：${summary}`)
+    }
+    await loadRoutes()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '导入失败，请检查 JSON 格式')
+  } finally {
+    importing.value = false
+  }
+}
+
+onMounted(loadRoutes)
+</script>
+
+<template>
+  <div>
+    <PageHeader>
+      <template #extra>
+        <el-button :loading="refreshing" @click="handleRefresh">
+          <el-icon><Refresh /></el-icon>
+          刷新运行时
+        </el-button>
+        <el-button :loading="exporting" @click="handleExport">
+          <el-icon><Download /></el-icon>
+          导出配置
+          <span v-if="selectedRoutes.length">({{ selectedRoutes.length }})</span>
+        </el-button>
+        <el-button :loading="importing" @click="openImport">
+          <el-icon><Upload /></el-icon>
+          导入配置
+        </el-button>
+        <el-button type="primary" @click="openCreate">
+          <el-icon><Plus /></el-icon>
+          新建路由
+        </el-button>
+      </template>
+    </PageHeader>
+
+    <input
+      ref="importInputRef"
+      type="file"
+      accept="application/json,.json"
+      hidden
+      @change="handleImportFile"
+    />
+
+    <el-card shadow="never">
+      <el-table
+        v-loading="loading"
+        :data="routes"
+        :header-cell-style="tableHeaderStyle"
+        row-key="routeId"
+        style="width: 100%"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="48" reserve-selection />
+        <el-table-column prop="routeId" label="路由 ID" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="name" label="名称" min-width="100" show-overflow-tooltip />
+        <el-table-column prop="pathPattern" label="路径匹配" min-width="160" show-overflow-tooltip />
+        <el-table-column label="转发模式" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag :type="protocolTagType(row.protocol)" size="small">
+              {{ protocolLabel(row.protocol) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="后端" width="80" align="center">
+          <template #default="{ row }">{{ row.backends?.length || 0 }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
+              {{ row.enabled ? '启用' : '禁用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="认证" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.authEnabled ? 'warning' : 'info'" size="small">
+              {{ row.authEnabled ? '是' : '否' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+            <el-button
+              link
+              :type="row.enabled ? 'warning' : 'success'"
+              size="small"
+              @click="handleToggleStatus(row)"
+            >
+              {{ row.enabled ? '禁用' : '启用' }}
+            </el-button>
+            <el-button link type="danger" size="small" @click="openDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <el-empty description="暂无路由">
+            <el-button type="primary" @click="openCreate">新建路由</el-button>
+          </el-empty>
+        </template>
+      </el-table>
+    </el-card>
+
+    <RouteFormDrawer
+      v-model:visible="drawerVisible"
+      :route="editingRoute"
+      @submit="handleSubmit"
+    />
+
+    <DeleteConfirmDialog
+      v-model="deleteDialogVisible"
+      :message="deleteTarget ? `确定删除路由「${deleteTarget.routeId}」？此操作不可恢复。` : ''"
+      :confirm-loading="deleteLoading"
+      @confirm="confirmDelete"
+    />
+  </div>
+</template>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{PAGE_TITLE}}</title>
+  <style>
+    :root {
+      --bg: #f7f5fb;
+      --bg-accent: #efeaf8;
+      --surface: #ffffff;
+      --line: #e6e0ef;
+      --text: #221b2e;
+      --muted: #6b6280;
+      --brand: #7c3aed;
+      --brand-soft: #ede9fe;
+      --brand-deep: #5b21b6;
+      --alert: #9333ea;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, rgba(124, 58, 237, 0.09), transparent 30%),
+        radial-gradient(circle at 85% 80%, rgba(147, 51, 234, 0.07), transparent 34%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-accent) 100%);
+    }
+
+    .page { width: min(640px, 100%); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      margin-bottom: 18px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand-deep);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--alert);
+    }
+
+    .panel {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 28px;
+      padding: 32px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--surface);
+    }
+
+    .code-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 160px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #faf7ff 0%, #f3ecff 100%);
+      border: 1px solid #e9d5ff;
+    }
+
+    .code {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      color: var(--brand-deep);
+    }
+
+    .code-label {
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--alert);
+      letter-spacing: 0.12em;
+    }
+
+    .content {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .title {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+    }
+
+    .desc {
+      margin-top: 10px;
+      font-size: 15px;
+      line-height: 1.75;
+      color: var(--muted);
+    }
+
+    .path-box {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #faf8fd;
+      border: 1px solid var(--line);
+    }
+
+    .path-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .path-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .footer {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 12px;
+      color: #958aa8;
+      letter-spacing: 0.02em;
+    }
+
+    @media (max-width: 640px) {
+      .panel {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 24px;
+      }
+
+      .code-block { min-height: 120px; }
+      .code { font-size: 42px; }
+      .title { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="badge">
+      <span class="badge-dot"></span>
+      <span>ERROR</span>
+    </div>
+
+    <section class="panel">
+      <div class="code-block">
+        <div class="code">{{STATUS_CODE}}</div>
+        <div class="code-label">{{CATEGORY_LABEL}}</div>
+      </div>
+
+      <div class="content">
+        <h1 class="title">{{TITLE}}</h1>
+        <p class="desc">{{MESSAGE}}</p>
+        {{REQUEST_PATH_BLOCK}}
+      </div>
+    </section>
+  </main>
+</body>
+</html>
