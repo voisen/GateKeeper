@@ -1,4 +1,4 @@
-# Gatekeeper — 统一 API 网关管理平台
+# Gatekeeper — 统一网关管理平台
 
 [![Java](https://img.shields.io/badge/Java-21-blue.svg)](https://adoptium.net/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.6-brightgreen.svg)](https://spring.io/projects/spring-boot)
@@ -6,7 +6,7 @@
 [![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D.svg)](https://vuejs.org/)
 [![License](https://img.shields.io/badge/License-GPL-yellow.svg)](LICENSE)
 
-**Gatekeeper** 是一款开箱即用的 API 网关管理平台，基于 **Spring Cloud Gateway** 构建，提供可视化的管理面板，支持动态路由配置、负载均衡、认证转发、实时日志监控、系统监控等功能。
+**Gatekeeper** 是一款开箱即用的网关管理平台，基于 **Spring Cloud Gateway** 构建，提供可视化的管理面板，支持动态路由配置、负载均衡、认证转发、实时日志监控、系统监控等功能。
 
 ![运行概览](screenshots/dashboard-overview.png)
 
@@ -22,7 +22,6 @@
   - [Docker 部署](#docker-部署)
 - [项目结构](#项目结构)
 - [配置说明](#配置说明)
-- [API 概览](#api-概览)
 - [截图展示](#截图展示)
 - [常见问题](#常见问题)
 - [贡献指南](#贡献指南)
@@ -292,57 +291,6 @@ gateway:
     cache:
       redis-enabled: true
 ```
-
----
-
-## 📖 API 概览
-
-### 认证
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/api/auth/setup-status` | 获取初始化状态 |
-| `POST` | `/api/auth/setup` | 初始化管理员账号 |
-| `POST` | `/api/auth/login` | 管理员登录 |
-| `GET` | `/api/auth/me` | 获取当前登录用户 |
-| `POST` | `/api/auth/logout` | 登出 |
-
-### 路由管理
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/api/routes` | 获取路由列表 |
-| `POST` | `/api/routes` | 创建路由 |
-| `GET` | `/api/routes/{id}` | 获取路由详情 |
-| `PUT` | `/api/routes/{id}` | 更新路由 |
-| `DELETE` | `/api/routes/{id}` | 删除路由 |
-| `PUT` | `/api/routes/{id}/enabled` | 启禁路由 |
-
-### 错误页面
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/api/error-configs` | 获取错误页面配置 |
-| `POST` | `/api/error-configs` | 创建/更新错误页面 |
-| `DELETE` | `/api/error-configs/{id}` | 删除错误页面配置 |
-
-### 用户管理
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/api/admin-users` | 获取用户列表 |
-| `POST` | `/api/admin-users` | 创建用户 |
-| `PUT` | `/api/admin-users/{id}` | 更新用户 |
-| `PUT` | `/api/admin-users/{id}/reset-password` | 重置密码 |
-| `DELETE` | `/api/admin-users/{id}` | 删除用户 |
-
-### 系统监控
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/api/system/status` | 获取实时系统状态 |
-| `GET` | `/api/system/status/history` | 获取历史监控数据 |
-| `GET` | `/api/system/status/sse` | SSE 实时推送系统状态 |
-
-### 日志
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/api/logs/live` | SSE 实时日志流 |
 
 ---
 
