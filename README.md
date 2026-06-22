@@ -111,9 +111,6 @@ cd gatekeeper-web
 pnpm install
 pnpm run build
 ```
-
-构建后的静态文件输出至 `gatekeeper-web/dist/`。
-
 #### 2. （可选）将前端复制到后端静态资源目录
 
 ```bash
@@ -128,7 +125,7 @@ cd gatekeeper-service
 java -jar target/gatekeeper-service-0.0.1-SNAPSHOT.jar
 ```
 
-服务启动后访问 [https://localhost:8080](https://localhost:8080)。
+服务启动后访问来初始化或者登陆控制台 [https://localhost:8080/gatekeeper-admin](https://localhost:8080)。
 
 > ⚠️ 默认启用 HTTPS，需要提供证书（`./data/cert/server.crt` 和 `./data/cert/server.key`）。
 > 测试环境可通过配置 `server.ssl.enabled: false` 关闭。
