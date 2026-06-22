@@ -59,7 +59,7 @@ async function handleSubmit() {
     subtitle="系统尚未初始化，请设置首个超级管理员账号以启用控制台"
   >
     <template #hint>
-      密码在浏览器端做 SHA-256 摘要后传输，服务端使用 HmacSHA256 + 随机盐存储。
+      请牢记您的首个超级管理员密码，超级管理员密码忘记后无法恢复。
     </template>
 
     <el-form
