@@ -61,6 +61,23 @@ export interface SystemStatus {
   jvmVersion: string
 }
 
+export interface SystemStatusDelta {
+  uptimeSeconds?: number
+  cpuUsagePercent?: number
+  memoryUsedBytes?: number
+  systemMemoryFreeBytes?: number
+  networkInKbps?: number
+  networkOutKbps?: number
+  disks?: DiskUsageInfo[]
+  metricsHistoryAppend?: MetricSample[]
+}
+
+export interface SystemStatusStreamEvent {
+  full: boolean
+  snapshot?: SystemStatus
+  delta?: SystemStatusDelta
+}
+
 export interface SetupStatus {
   setupRequired: boolean
 }
