@@ -18,7 +18,7 @@ defineProps<{
         <div class="auth-brand-mark">
           <el-icon :size="22"><Connection /></el-icon>
         </div>
-        <p class="auth-brand-name">GateKeeper</p>
+        <p class="auth-brand-name">Gatekeeper</p>
         <p class="auth-brand-tagline">统一入口 · 智能路由 · 安全转发</p>
 
         <svg class="gateway-diagram" viewBox="0 0 420 240" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -82,7 +82,7 @@ defineProps<{
         </div>
       </div>
 
-      <p class="auth-footer">GateKeeper Admin Console</p>
+      <p class="auth-footer">Gatekeeper Admin Console</p>
     </main>
   </div>
 </template>

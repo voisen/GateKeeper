@@ -60,7 +60,7 @@ loadUser()
     <el-aside :width="asideWidth" class="aside">
       <div class="brand" :class="{ collapsed }">
         <el-icon :size="22" color="var(--el-color-primary)"><Monitor /></el-icon>
-        <span v-show="!collapsed" class="brand-text">GateKeeper</span>
+        <span v-show="!collapsed" class="brand-text">Gatekeeper</span>
       </div>
 
       <el-scrollbar class="menu-scroll">

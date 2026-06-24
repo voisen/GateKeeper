@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Log4j2 配置文件 - GateKeeper 日志系统 -->
+<!-- Log4j2 配置文件 - Gatekeeper 日志系统 -->
 <!-- monitorInterval: 每隔 30 秒自动重新加载配置文件，支持热更新 -->
 <Configuration packages="com.voisen.gatekeeper.logging" monitorInterval="30">
 
