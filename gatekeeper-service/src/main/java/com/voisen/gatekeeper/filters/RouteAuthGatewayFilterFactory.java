@@ -56,8 +56,8 @@ public class RouteAuthGatewayFilterFactory extends AbstractGatewayFilterFactory<
                 return chain.filter(exchange);
             }
 
-            String host = AuthHostWhitelistUtils.resolveHost(exchange.getRequest());
-            if (AuthHostWhitelistUtils.shouldBypassAuth(runtimeConfig.getAuthHostWhitelist(), host)) {
+            if (AuthHostWhitelistUtils.shouldBypassAuth(
+                    runtimeConfig.getAuthHostWhitelist(), exchange.getRequest())) {
                 return chain.filter(exchange);
             }
 

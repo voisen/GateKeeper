@@ -100,11 +100,35 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
     @Override
     @Transactional
     public void deleteRoute(String routeId) {
+        deleteRouteWithoutRefresh(routeId);
+        refreshRuntime();
+    }
+
+    @Override
+    @Transactional
+    public void deleteRoutes(List<String> routeIds) {
+        if (routeIds == null || routeIds.isEmpty()) {
+            throw new IllegalArgumentException("请选择要删除的路由");
+        }
+        List<String> normalized = routeIds.stream()
+                .filter(StringUtils::hasText)
+                .map(String::trim)
+                .distinct()
+                .toList();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("请选择要删除的路由");
+        }
+        for (String routeId : normalized) {
+            deleteRouteWithoutRefresh(routeId);
+        }
+        refreshRuntime();
+    }
+
+    private void deleteRouteWithoutRefresh(String routeId) {
         GatewayRoute route = findRouteOrThrow(routeId);
         backendMapper.delete(new LambdaQueryWrapper<GatewayRouteBackend>()
                 .eq(GatewayRouteBackend::getRouteId, route.getId()));
         routeMapper.deleteById(route.getId());
-        refreshRuntime();
     }
 
     @Override

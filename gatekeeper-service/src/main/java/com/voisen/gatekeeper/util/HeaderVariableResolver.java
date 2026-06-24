@@ -1,11 +1,10 @@
 package com.voisen.gatekeeper.util;
 
+import com.voisen.gatekeeper.util.ClientIpUtils;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
-
-import java.net.InetSocketAddress;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -43,7 +42,7 @@ public final class HeaderVariableResolver {
         String query = request.getURI().getRawQuery();
         String requestUri = query == null || query.isBlank() ? path : path + "?" + query;
 
-        vars.put("client_ip", resolveClientIp(request));
+        vars.put("client_ip", ClientIpUtils.resolve(request));
         vars.put("remote_addr", vars.get("client_ip"));
         vars.put("host", request.getHeaders().getFirst("Host") == null ? "" : request.getHeaders().getFirst("Host"));
         vars.put("path", path);
@@ -58,21 +57,5 @@ public final class HeaderVariableResolver {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
-    }
-
-    private static String resolveClientIp(ServerHttpRequest request) {
-        String forwarded = request.getHeaders().getFirst("X-Forwarded-For");
-        if (StringUtils.hasText(forwarded)) {
-            return forwarded.split(",")[0].trim();
-        }
-        String realIp = request.getHeaders().getFirst("X-Real-IP");
-        if (StringUtils.hasText(realIp)) {
-            return realIp.trim();
-        }
-        InetSocketAddress remote = request.getRemoteAddress();
-        if (remote == null || remote.getAddress() == null) {
-            return "";
-        }
-        return remote.getAddress().getHostAddress();
     }
 }

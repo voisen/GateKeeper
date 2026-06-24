@@ -38,6 +38,10 @@ export function deleteRoute(routeId: string) {
   return post<void>(`/routes/${routeId}/delete`)
 }
 
+export function deleteRoutes(routeIds: string[]) {
+  return post<void>('/routes/batch/delete', { routeIds })
+}
+
 export function refreshRoutes() {
   return post<void>('/routes/refresh')
 }

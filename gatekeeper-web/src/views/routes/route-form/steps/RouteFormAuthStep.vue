@@ -116,7 +116,7 @@ const { form, tokenSources, generateRevokeToken } = useRouteFormContext()
               <template #label>
                 <FormTip
                   label="认证 Host 白名单"
-                  tip="认证开启后默认全部请求都需上游校验；配置白名单后，匹配到的 Host/域名将跳过认证。支持 localhost、192.168.1.*、*.yuming.com"
+                  tip="认证开启后默认全部请求都需上游校验；配置白名单后，请求 Host 或客户端 IP 命中任一规则即跳过认证。支持 localhost、192.168.1.*、*.yuming.com"
                 />
               </template>
               <el-select

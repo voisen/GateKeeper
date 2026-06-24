@@ -2,6 +2,7 @@ package com.voisen.gatekeeper.controller;
 
 import com.voisen.gatekeeper.constant.GatewayConstants;
 import com.voisen.gatekeeper.dto.ApiResult;
+import com.voisen.gatekeeper.dto.RouteBatchDeleteRequest;
 import com.voisen.gatekeeper.dto.RouteCreateRequest;
 import com.voisen.gatekeeper.dto.RouteExportDocument;
 import com.voisen.gatekeeper.dto.RouteExportRequest;
@@ -66,6 +67,15 @@ public class AdminRouteController {
     public ApiResult<RouteResponse> updateRouteStatus(@PathVariable String routeId,
                                                       @Valid @RequestBody RouteStatusRequest request) {
         return ApiResult.ok(routeConfigService.updateRouteStatus(routeId, request.getEnabled()));
+    }
+
+    /**
+     * 批量删除路由。
+     */
+    @PostMapping("/batch/delete")
+    public ApiResult<Void> deleteRoutes(@Valid @RequestBody RouteBatchDeleteRequest request) {
+        routeConfigService.deleteRoutes(request.getRouteIds());
+        return ApiResult.ok(null);
     }
 
     /**

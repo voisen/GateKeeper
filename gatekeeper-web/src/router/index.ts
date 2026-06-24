@@ -58,6 +58,15 @@ const router = createRouter({
           },
         },
         {
+          path: 'settings',
+          name: 'settings',
+          component: () => import('@/views/settings/SystemSettingsView.vue'),
+          meta: {
+            title: '系统设置',
+            description: '配置网关全局行为，如客户端 IP 解析策略',
+          },
+        },
+        {
           path: 'logs',
           name: 'logs',
           component: () => import('@/views/logs/LogsView.vue'),

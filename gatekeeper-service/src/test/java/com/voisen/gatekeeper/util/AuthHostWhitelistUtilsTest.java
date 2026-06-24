@@ -1,6 +1,12 @@
 package com.voisen.gatekeeper.util;
-import org.junit.jupiter.api.Test;
 
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+
+import com.voisen.gatekeeper.model.ClientIpSourceConfig;
+import com.voisen.gatekeeper.support.ClientIpResolver;
+
+import java.net.InetSocketAddress;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,5 +43,20 @@ class AuthHostWhitelistUtilsTest {
         assertTrue(AuthHostWhitelistUtils.shouldBypassAuth(whitelist, "192.168.1.10"));
         assertTrue(AuthHostWhitelistUtils.shouldBypassAuth(whitelist, "192.168.1.10:8080"));
         assertFalse(AuthHostWhitelistUtils.shouldBypassAuth(whitelist, "192.168.2.10"));
+    }
+
+    @Test
+    void matchesClientIpWhenHostDoesNotMatch() {
+        List<String> whitelist = List.of("192.168.1.*");
+        ClientIpResolver resolver = new ClientIpResolver();
+        resolver.updateConfig(ClientIpSourceConfig.remoteDefault());
+        new com.voisen.gatekeeper.util.ClientIpUtilsBridge(resolver);
+
+        MockServerHttpRequest request = MockServerHttpRequest.get("http://gateway.example.com/api")
+                .header("Host", "gateway.example.com")
+                .remoteAddress(new InetSocketAddress("192.168.1.20", 54321))
+                .build();
+
+        assertTrue(AuthHostWhitelistUtils.shouldBypassAuth(whitelist, request));
     }
 }

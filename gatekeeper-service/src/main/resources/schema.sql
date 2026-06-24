@@ -76,3 +76,13 @@ CREATE TABLE IF NOT EXISTS gateway_admin_session (
 
 CREATE INDEX IF NOT EXISTS idx_gateway_admin_session_user ON gateway_admin_session(user_id);
 CREATE INDEX IF NOT EXISTS idx_gateway_admin_session_token ON gateway_admin_session(token);
+
+CREATE TABLE IF NOT EXISTS gateway_system_settings (
+    id                      INTEGER PRIMARY KEY CHECK (id = 1),
+    client_ip_source_mode   TEXT    NOT NULL DEFAULT 'REMOTE',
+    client_ip_header_names  TEXT    NOT NULL DEFAULT '[]',
+    updated_at              TEXT
+);
+
+INSERT OR IGNORE INTO gateway_system_settings (id, client_ip_source_mode, client_ip_header_names, updated_at)
+VALUES (1, 'REMOTE', '[]', datetime('now'));

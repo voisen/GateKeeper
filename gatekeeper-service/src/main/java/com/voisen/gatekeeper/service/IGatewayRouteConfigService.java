@@ -39,6 +39,11 @@ public interface IGatewayRouteConfigService {
     void deleteRoute(String routeId);
 
     /**
+     * 批量删除路由并刷新 Gateway 运行时。
+     */
+    void deleteRoutes(List<String> routeIds);
+
+    /**
      * 启用或禁用路由并刷新 Gateway 运行时。
      */
     RouteResponse updateRouteStatus(String routeId, boolean enabled);

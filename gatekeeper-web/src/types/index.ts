@@ -179,3 +179,16 @@ export interface ErrorConfigPayload {
   errorCode: string
   pageUrl: string
 }
+
+export type ClientIpSourceMode = 'REMOTE' | 'HEADER'
+
+export interface SystemSettings {
+  clientIpSourceMode: ClientIpSourceMode
+  clientIpHeaderNames: string[]
+  updatedAt?: string
+}
+
+export interface SystemSettingsPayload {
+  clientIpSourceMode: ClientIpSourceMode
+  clientIpHeaderNames?: string[]
+}

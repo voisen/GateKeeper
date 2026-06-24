@@ -9,7 +9,8 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * 认证 Host 豁免白名单：命中白名单的请求跳过上游认证。
+ * 认证豁免白名单：命中白名单的请求跳过上游认证。
+ * 同时匹配请求 Host 与客户端 IP（含 X-Forwarded-For 等代理头）。
  */
 public final class AuthHostWhitelistUtils {
 
@@ -25,22 +26,47 @@ public final class AuthHostWhitelistUtils {
         return StringUtils.hasText(host) ? host.trim() : null;
     }
 
+    public static String resolveClientIp(ServerHttpRequest request) {
+        String clientIp = ClientIpUtils.resolve(request);
+        return StringUtils.hasText(clientIp) && !"unknown".equalsIgnoreCase(clientIp)
+                ? normalizeHost(clientIp)
+                : null;
+    }
+
     /**
      * 是否应跳过认证。白名单为空时表示全部请求都需要认证。
      */
-    public static boolean shouldBypassAuth(List<String> whitelist, String host) {
+    public static boolean shouldBypassAuth(List<String> whitelist, ServerHttpRequest request) {
         if (whitelist == null || whitelist.isEmpty()) {
             return false;
         }
-        if (!StringUtils.hasText(host)) {
+        String host = resolveHost(request);
+        if (matchesAny(whitelist, host)) {
+            return true;
+        }
+        return matchesAny(whitelist, resolveClientIp(request));
+    }
+
+    /**
+     * 按单个 Host/IP 值判断是否命中白名单（测试与复用）。
+     */
+    public static boolean shouldBypassAuth(List<String> whitelist, String hostOrIp) {
+        if (whitelist == null || whitelist.isEmpty()) {
             return false;
         }
-        String normalizedHost = normalizeHost(host);
+        return matchesAny(whitelist, hostOrIp);
+    }
+
+    private static boolean matchesAny(List<String> whitelist, String value) {
+        if (!StringUtils.hasText(value)) {
+            return false;
+        }
+        String normalized = normalizeHost(value);
         for (String entry : whitelist) {
             if (!StringUtils.hasText(entry)) {
                 continue;
             }
-            if (matches(normalizedHost, entry.trim())) {
+            if (matches(normalized, entry.trim())) {
                 return true;
             }
         }

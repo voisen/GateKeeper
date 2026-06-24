@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Download, Plus, Refresh, Upload } from '@element-plus/icons-vue'
+import { Delete, Download, Plus, Refresh, Upload } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog.vue'
 import {
   createRoute,
   deleteRoute,
+  deleteRoutes,
   exportRoutes,
   importRoutes,
   listRoutes,
@@ -25,12 +26,27 @@ const exporting = ref(false)
 const importing = ref(false)
 const routes = ref<Route[]>([])
 const selectedRoutes = ref<Route[]>([])
+const tableRef = ref<{ clearSelection: () => void }>()
 const drawerVisible = ref(false)
 const editingRoute = ref<Route | null>(null)
 const deleteDialogVisible = ref(false)
 const deleteTarget = ref<Route | null>(null)
+const batchDeleteMode = ref(false)
 const deleteLoading = ref(false)
 const importInputRef = ref<HTMLInputElement>()
+
+const deleteMessage = computed(() => {
+  if (batchDeleteMode.value) {
+    const count = selectedRoutes.value.length
+    const preview = selectedRoutes.value
+      .slice(0, 5)
+      .map((item) => item.routeId)
+      .join('、')
+    const suffix = count > 5 ? ` 等 ${count} 条路由` : ''
+    return `确定删除「${preview}」${suffix}？此操作不可恢复。`
+  }
+  return deleteTarget.value ? `确定删除路由「${deleteTarget.value.routeId}」？此操作不可恢复。` : ''
+})
 
 function protocolLabel(protocol: string) {
   return protocol === 'RPC' ? 'RPC 转发' : 'HTTP 代理'
@@ -48,6 +64,7 @@ async function loadRoutes() {
   loading.value = true
   try {
     routes.value = await listRoutes()
+    tableRef.value?.clearSelection()
     selectedRoutes.value = []
   } finally {
     loading.value = false
@@ -83,16 +100,30 @@ async function handleToggleStatus(route: Route) {
 }
 
 function openDelete(route: Route) {
+  batchDeleteMode.value = false
   deleteTarget.value = route
   deleteDialogVisible.value = true
 }
 
+function openBatchDelete() {
+  if (selectedRoutes.value.length === 0) return
+  batchDeleteMode.value = true
+  deleteTarget.value = null
+  deleteDialogVisible.value = true
+}
+
 async function confirmDelete() {
-  if (!deleteTarget.value) return
   deleteLoading.value = true
   try {
-    await deleteRoute(deleteTarget.value.routeId)
-    ElMessage.success('已删除')
+    if (batchDeleteMode.value) {
+      const routeIds = selectedRoutes.value.map((item) => item.routeId)
+      await deleteRoutes(routeIds)
+      ElMessage.success(`已删除 ${routeIds.length} 条路由`)
+    } else {
+      if (!deleteTarget.value) return
+      await deleteRoute(deleteTarget.value.routeId)
+      ElMessage.success('已删除')
+    }
     deleteDialogVisible.value = false
     await loadRoutes()
   } finally {
@@ -215,6 +246,15 @@ onMounted(loadRoutes)
           导出配置
           <span v-if="selectedRoutes.length">({{ selectedRoutes.length }})</span>
         </el-button>
+        <el-button
+          v-if="selectedRoutes.length > 0"
+          type="danger"
+          plain
+          @click="openBatchDelete"
+        >
+          <el-icon><Delete /></el-icon>
+          批量删除 ({{ selectedRoutes.length }})
+        </el-button>
         <el-button :loading="importing" @click="openImport">
           <el-icon><Upload /></el-icon>
           导入配置
@@ -236,6 +276,7 @@ onMounted(loadRoutes)
 
     <el-card shadow="never">
       <el-table
+        ref="tableRef"
         v-loading="loading"
         :data="routes"
         :header-cell-style="tableHeaderStyle"
@@ -301,7 +342,8 @@ onMounted(loadRoutes)
 
     <DeleteConfirmDialog
       v-model="deleteDialogVisible"
-      :message="deleteTarget ? `确定删除路由「${deleteTarget.routeId}」？此操作不可恢复。` : ''"
+      :title="batchDeleteMode ? '确认批量删除' : '确认删除'"
+      :message="deleteMessage"
       :confirm-loading="deleteLoading"
       @confirm="confirmDelete"
     />

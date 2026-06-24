@@ -10,6 +10,7 @@ import {
   HomeFilled,
   Monitor,
   Notebook,
+  Setting,
   SwitchButton,
   User,
   UserFilled,
@@ -35,6 +36,7 @@ const menuItems: MenuItem[] = [
   { index: '/', title: '运行概览', icon: HomeFilled },
   { index: '/routes', title: '路由管理', icon: Connection },
   { index: '/error-config', title: '全局错误页', icon: Document },
+  { index: '/settings', title: '系统设置', icon: Setting },
   { index: '/logs', title: '实时日志', icon: Notebook },
   { index: '/users', title: '用户管理', icon: UserFilled },
 ]
