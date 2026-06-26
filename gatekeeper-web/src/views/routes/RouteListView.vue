@@ -19,7 +19,7 @@ import {
 import type { Route, RouteCreatePayload } from '@/types'
 import { tableHeaderStyle } from '@/utils/table'
 import RouteFormDrawer from './RouteFormDrawer.vue'
-import RouteSortDialog from './RouteSortDialog.vue'
+import RouteSortDrawer from './RouteSortDrawer.vue'
 
 const loading = ref(false)
 const refreshing = ref(false)
@@ -29,7 +29,7 @@ const routes = ref<Route[]>([])
 const selectedRoutes = ref<Route[]>([])
 const tableRef = ref<{ clearSelection: () => void }>()
 const drawerVisible = ref(false)
-const sortDialogVisible = ref(false)
+const sortDrawerVisible = ref(false)
 const editingRoute = ref<Route | null>(null)
 const deleteDialogVisible = ref(false)
 const deleteTarget = ref<Route | null>(null)
@@ -98,8 +98,8 @@ function openEdit(route: Route) {
   drawerVisible.value = true
 }
 
-function openSortDialog() {
-  sortDialogVisible.value = true
+function openSortDrawer() {
+  sortDrawerVisible.value = true
 }
 
 async function handleSubmit(payload: RouteCreatePayload, isEdit: boolean) {
@@ -251,7 +251,7 @@ onMounted(loadRoutes)
           <el-icon><Refresh /></el-icon>
           刷新
         </el-button>
-        <el-button @click="openSortDialog">
+        <el-button @click="openSortDrawer">
           <el-icon><Sort /></el-icon>
           排序
         </el-button>
@@ -358,8 +358,8 @@ onMounted(loadRoutes)
       @submit="handleSubmit"
     />
 
-    <RouteSortDialog
-      v-model:visible="sortDialogVisible"
+    <RouteSortDrawer
+      v-model:visible="sortDrawerVisible"
       :routes="routes"
       @saved="loadRoutes"
     />
