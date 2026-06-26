@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Download, Plus, Refresh, Upload } from '@element-plus/icons-vue'
+import { Delete, Download, Plus, Refresh, Upload, ArrowUp, ArrowDown } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog.vue'
 import {
@@ -12,6 +12,7 @@ import {
   importRoutes,
   listRoutes,
   refreshRoutes,
+  reorderRoutes,
   updateRoute,
   updateRouteStatus,
   type RouteExportDocument,
@@ -24,6 +25,7 @@ const loading = ref(false)
 const refreshing = ref(false)
 const exporting = ref(false)
 const importing = ref(false)
+const reordering = ref(false)
 const routes = ref<Route[]>([])
 const selectedRoutes = ref<Route[]>([])
 const tableRef = ref<{ clearSelection: () => void }>()
@@ -58,6 +60,60 @@ function protocolTagType(protocol: string): 'primary' | 'warning' {
 
 function handleSelectionChange(rows: Route[]) {
   selectedRoutes.value = rows
+}
+
+function pathMatchLabel(type?: string) {
+  switch (type) {
+    case 'EXACT':
+      return '精确 (=)'
+    case 'PREFIX_PRIORITY':
+      return '前缀 (^~)'
+    case 'REGEX':
+      return '正则 (~)'
+    case 'REGEX_IGNORE_CASE':
+      return '正则 (~*)'
+    default:
+      return '前缀'
+  }
+}
+
+function isRootPath(pattern: string) {
+  const normalized = pattern.trim()
+  return normalized === '/' || normalized === '/**'
+}
+
+function canMoveUp(index: number) {
+  if (index <= 0) return false
+  if (isRootPath(routes.value[index].pathPattern)) return false
+  return true
+}
+
+function canMoveDown(index: number) {
+  if (index >= routes.value.length - 1) return false
+  const current = routes.value[index]
+  const next = routes.value[index + 1]
+  if (isRootPath(current.pathPattern)) return false
+  if (isRootPath(next.pathPattern)) return false
+  return true
+}
+
+async function moveRoute(index: number, direction: -1 | 1) {
+  const targetIndex = index + direction
+  if (targetIndex < 0 || targetIndex >= routes.value.length) return
+  const list = [...routes.value]
+  const temp = list[index]
+  list[index] = list[targetIndex]
+  list[targetIndex] = temp
+  routes.value = list
+  reordering.value = true
+  try {
+    await reorderRoutes(list.map((item) => item.routeId))
+    ElMessage.success('路由顺序已更新')
+  } catch {
+    await loadRoutes()
+  } finally {
+    reordering.value = false
+  }
 }
 
 async function loadRoutes() {
@@ -285,9 +341,34 @@ onMounted(loadRoutes)
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="48" reserve-selection />
+        <el-table-column label="排序" width="72" align="center" fixed="left">
+          <template #default="{ $index }">
+            <div class="sort-actions">
+              <el-button
+                link
+                :disabled="reordering || !canMoveUp($index)"
+                @click="moveRoute($index, -1)"
+              >
+                <el-icon><ArrowUp /></el-icon>
+              </el-button>
+              <el-button
+                link
+                :disabled="reordering || !canMoveDown($index)"
+                @click="moveRoute($index, 1)"
+              >
+                <el-icon><ArrowDown /></el-icon>
+              </el-button>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="routeId" label="路由 ID" min-width="120" show-overflow-tooltip />
         <el-table-column prop="name" label="名称" min-width="100" show-overflow-tooltip />
-        <el-table-column prop="pathPattern" label="路径匹配" min-width="160" show-overflow-tooltip />
+        <el-table-column label="匹配方式" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" type="info">{{ pathMatchLabel(row.pathMatchType) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="pathPattern" label="路径规则" min-width="160" show-overflow-tooltip />
         <el-table-column label="转发模式" width="110" align="center">
           <template #default="{ row }">
             <el-tag :type="protocolTagType(row.protocol)" size="small">
@@ -349,3 +430,17 @@ onMounted(loadRoutes)
     />
   </div>
 </template>
+
+<style scoped>
+.sort-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.sort-actions .el-button {
+  padding: 2px;
+  margin: 0;
+}
+</style>

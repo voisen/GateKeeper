@@ -78,6 +78,24 @@
             </DefaultRolloverStrategy>
         </RollingFile>
 
+        <!-- 管理员登录日志：滚动文件 -->
+        <RollingFile name="AdminLoginRolling"
+                     fileName="${LOG_DIR}/admin-login.log"
+                     filePattern="${LOG_DIR}/admin-login-%d{yyyy-MM-dd}.log.gz">
+            <PatternLayout pattern="${PATTERN}"/>
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+                <SizeBasedTriggeringPolicy size="128MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="60">
+                <Delete basePath="${LOG_DIR}" maxDepth="1">
+                    <IfFileName glob="admin-login-*.log.gz"/>
+                    <IfLastModified age="60d"/>
+                    <IfAccumulatedFileSize exceeds="10GB"/>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+
         <!-- LiveLog（自定义实时日志推送，用于 Kun GUI 实时展示） -->
         <LiveLog name="LiveLog"/>
     </Appenders>
@@ -94,6 +112,11 @@
         <!-- 网关访问日志专用 Logger -->
         <Logger name="GATEWAY_ACCESS" level="INFO" additivity="false">
             <AppenderRef ref="AccessRolling"/>
+            <AppenderRef ref="LiveLog"/>
+        </Logger>
+
+        <Logger name="GATEWAY_ADMIN_LOGIN" level="INFO" additivity="false">
+            <AppenderRef ref="AdminLoginRolling"/>
             <AppenderRef ref="LiveLog"/>
         </Logger>
 

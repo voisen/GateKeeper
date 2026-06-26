@@ -2,6 +2,7 @@ package com.voisen.gatekeeper.model;
 
 import com.voisen.gatekeeper.enums.AuthType;
 import com.voisen.gatekeeper.enums.LoadBalanceMode;
+import com.voisen.gatekeeper.enums.PathMatchType;
 import com.voisen.gatekeeper.enums.ProtocolType;
 import lombok.Builder;
 import lombok.Data;
@@ -16,6 +17,8 @@ public class RouteRuntimeConfig {
     private Long id;
     private String routeId;
     private String pathPattern;
+    private PathMatchType pathMatchType;
+    private Integer sortOrder;
     private ProtocolType protocol;
     private Integer stripPrefix;
     private String rewritePathRegex;

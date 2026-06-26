@@ -50,6 +50,10 @@ export function exportRoutes(routeIds?: string[]) {
   return post<RouteExportDocument>('/routes/export', { routeIds: routeIds ?? [] })
 }
 
+export function reorderRoutes(routeIds: string[]) {
+  return post<void>('/routes/reorder', { routeIds })
+}
+
 export function importRoutes(routes: RouteCreatePayload[], overwrite: boolean) {
   return post<RouteImportResult>('/routes/import', { routes, overwrite })
 }

@@ -19,9 +19,13 @@ public class RouteCreateRequest {
     private String routeId;
     /** 路由展示名称 */
     private String name;
-    /** 匹配路径模式，如 /api/** */
+    /** 匹配路径模式，如 /api/ 或 ~ \.php$ */
     @NotBlank
     private String pathPattern;
+    /** 路径匹配方式，默认 PREFIX（nginx 前缀匹配） */
+    private String pathMatchType = "PREFIX";
+    /** 路由排序序号，越小越优先；由管理端排序维护 */
+    private Integer sortOrder;
     /** 协议类型，默认 HTTP */
     private String protocol = "HTTP";
     /** 转发前剥离的路径前缀层数，默认 0 */

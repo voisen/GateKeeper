@@ -58,22 +58,55 @@ const router = createRouter({
           },
         },
         {
+          path: 'logs',
+          component: () => import('@/views/logs/LogsLayout.vue'),
+          meta: {
+            title: '系统日志',
+            description: '查看实时日志、登录记录与本地日志文件',
+            fillHeight: true,
+          },
+          children: [
+            {
+              path: '',
+              redirect: '/logs/live',
+            },
+            {
+              path: 'live',
+              name: 'logs-live',
+              component: () => import('@/views/logs/LogsView.vue'),
+              meta: {
+                title: '实时日志',
+                description: '查看网关审计、转发访问与应用运行日志',
+                fillHeight: true,
+              },
+            },
+            {
+              path: 'login',
+              name: 'logs-login',
+              component: () => import('@/views/logs/LoginLogsView.vue'),
+              meta: {
+                title: '登录日志',
+                description: '查看管理后台登录成功与失败记录',
+              },
+            },
+            {
+              path: 'download',
+              name: 'logs-download',
+              component: () => import('@/views/logs/LogDownloadView.vue'),
+              meta: {
+                title: '日志下载',
+                description: '下载服务器本地日志文件',
+              },
+            },
+          ],
+        },
+        {
           path: 'settings',
           name: 'settings',
           component: () => import('@/views/settings/SystemSettingsView.vue'),
           meta: {
             title: '系统设置',
             description: '配置网关全局行为，如客户端 IP 解析策略',
-          },
-        },
-        {
-          path: 'logs',
-          name: 'logs',
-          component: () => import('@/views/logs/LogsView.vue'),
-          meta: {
-            title: '实时日志',
-            description: '查看网关审计、转发访问与应用运行日志',
-            fillHeight: true,
           },
         },
       ],

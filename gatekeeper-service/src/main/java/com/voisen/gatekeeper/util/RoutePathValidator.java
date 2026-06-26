@@ -1,6 +1,8 @@
 package com.voisen.gatekeeper.util;
 
 import com.voisen.gatekeeper.constant.GatewayConstants;
+import com.voisen.gatekeeper.enums.PathMatchType;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
@@ -10,10 +12,28 @@ public final class RoutePathValidator {
     }
 
     public static void validateRoutePath(String pathPattern) {
-        if (pathPattern == null || pathPattern.isBlank()) {
-            throw new IllegalArgumentException("pathPattern must not be blank");
-        }
+        validateRoutePath(pathPattern, PathMatchType.PREFIX);
+    }
+
+    public static void validateRoutePath(String pathPattern, String pathMatchType) {
+        PathMatchType matchType = parseMatchType(pathMatchType);
+        validateRoutePath(pathPattern, matchType);
+    }
+
+    public static void validateRoutePath(String pathPattern, PathMatchType matchType) {
+        PathPatternUtils.validatePattern(pathPattern, matchType);
         assertNotAdminPath(pathPattern, "pathPattern");
+    }
+
+    private static PathMatchType parseMatchType(String value) {
+        if (!StringUtils.hasText(value)) {
+            return PathMatchType.PREFIX;
+        }
+        try {
+            return PathMatchType.valueOf(value.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid pathMatchType: " + value);
+        }
     }
 
     public static void validateAuthExcludePaths(List<String> excludePaths) {

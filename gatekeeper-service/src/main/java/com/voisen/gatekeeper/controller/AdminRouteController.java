@@ -8,6 +8,7 @@ import com.voisen.gatekeeper.dto.RouteExportDocument;
 import com.voisen.gatekeeper.dto.RouteExportRequest;
 import com.voisen.gatekeeper.dto.RouteImportRequest;
 import com.voisen.gatekeeper.dto.RouteImportResult;
+import com.voisen.gatekeeper.dto.RouteReorderRequest;
 import com.voisen.gatekeeper.dto.RouteResponse;
 import com.voisen.gatekeeper.dto.RouteStatusRequest;
 import com.voisen.gatekeeper.service.IGatewayRouteConfigService;
@@ -111,5 +112,14 @@ public class AdminRouteController {
     @PostMapping("/import")
     public ApiResult<RouteImportResult> importRoutes(@Valid @RequestBody RouteImportRequest request) {
         return ApiResult.ok(routeConfigService.importRoutes(request));
+    }
+
+    /**
+     * 更新路由匹配顺序。
+     */
+    @PostMapping("/reorder")
+    public ApiResult<Void> reorderRoutes(@Valid @RequestBody RouteReorderRequest request) {
+        routeConfigService.reorderRoutes(request);
+        return ApiResult.ok(null);
     }
 }

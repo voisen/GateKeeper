@@ -4,6 +4,7 @@ import com.voisen.gatekeeper.dto.RouteCreateRequest;
 import com.voisen.gatekeeper.dto.RouteExportDocument;
 import com.voisen.gatekeeper.dto.RouteImportRequest;
 import com.voisen.gatekeeper.dto.RouteImportResult;
+import com.voisen.gatekeeper.dto.RouteReorderRequest;
 import com.voisen.gatekeeper.dto.RouteResponse;
 
 import java.util.List;
@@ -62,4 +63,9 @@ public interface IGatewayRouteConfigService {
      * 批量导入路由配置。
      */
     RouteImportResult importRoutes(RouteImportRequest request);
+
+    /**
+     * 按给定顺序更新路由 sort_order。
+     */
+    void reorderRoutes(RouteReorderRequest request);
 }

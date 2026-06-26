@@ -22,6 +22,10 @@ public class GatewayRoute {
     private String name;
     /** 匹配路径模式 */
     private String pathPattern;
+    /** 路径匹配方式，与 nginx location 修饰符对应 */
+    private String pathMatchType;
+    /** 路由排序序号，越小越优先匹配 */
+    private Integer sortOrder;
     /** 协议类型，如 HTTP、RPC */
     private String protocol;
     /** 转发前剥离的路径前缀层数 */

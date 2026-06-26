@@ -6,9 +6,11 @@ import com.voisen.gatekeeper.dto.RouteCreateRequest;
 import com.voisen.gatekeeper.dto.RouteExportDocument;
 import com.voisen.gatekeeper.dto.RouteImportRequest;
 import com.voisen.gatekeeper.dto.RouteImportResult;
+import com.voisen.gatekeeper.dto.RouteReorderRequest;
 import com.voisen.gatekeeper.dto.RouteResponse;
 import com.voisen.gatekeeper.entity.GatewayRoute;
 import com.voisen.gatekeeper.entity.GatewayRouteBackend;
+import com.voisen.gatekeeper.enums.PathMatchType;
 import com.voisen.gatekeeper.mapper.GatewayRouteBackendMapper;
 import com.voisen.gatekeeper.mapper.GatewayRouteMapper;
 import com.voisen.gatekeeper.service.IDynamicRouteService;
@@ -16,6 +18,7 @@ import com.voisen.gatekeeper.service.IGatewayRouteConfigService;
 import com.voisen.gatekeeper.service.IRouteConfigCache;
 import com.voisen.gatekeeper.util.PathRewriteUtils;
 import com.voisen.gatekeeper.util.HeaderConfigUtils;
+import com.voisen.gatekeeper.util.PathPatternUtils;
 import com.voisen.gatekeeper.util.RoutePathValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,6 +29,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +51,11 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
 
     @Override
     public List<RouteResponse> listRoutes() {
-        List<GatewayRoute> routes = routeMapper.selectList(new LambdaQueryWrapper<>());
+        List<GatewayRoute> routes = routeMapper.selectList(
+                new LambdaQueryWrapper<GatewayRoute>()
+                        .orderByAsc(GatewayRoute::getSortOrder)
+                        .orderByAsc(GatewayRoute::getId));
+        routes.sort(DynamicRouteServiceImpl.routeMatchComparator());
         List<RouteResponse> responses = new ArrayList<>();
         for (GatewayRoute route : routes) {
             responses.add(toResponse(route));
@@ -72,6 +80,7 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
         GatewayRoute route = toEntity(request);
         route.setCreatedAt(now());
         route.setUpdatedAt(now());
+        route.setSortOrder(resolveSortOrderForCreate(request));
         routeMapper.insert(route);
         saveBackends(route.getId(), request.getBackends());
         refreshRuntime();
@@ -88,6 +97,7 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
         route.setRouteId(routeId);
         route.setCreatedAt(existing.getCreatedAt());
         route.setUpdatedAt(now());
+        route.setSortOrder(existing.getSortOrder());
         routeMapper.updateById(route);
 
         backendMapper.delete(new LambdaQueryWrapper<GatewayRouteBackend>()
@@ -202,11 +212,69 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
                 .build();
     }
 
+    @Override
+    @Transactional
+    public void reorderRoutes(RouteReorderRequest request) {
+        List<String> routeIds = request.getRouteIds().stream()
+                .filter(StringUtils::hasText)
+                .map(String::trim)
+                .distinct()
+                .toList();
+        if (routeIds.isEmpty()) {
+            throw new IllegalArgumentException("routeIds must not be empty");
+        }
+        List<GatewayRoute> allRoutes = routeMapper.selectList(new LambdaQueryWrapper<>());
+        Map<String, GatewayRoute> routeMap = new HashMap<>();
+        for (GatewayRoute route : allRoutes) {
+            routeMap.put(route.getRouteId(), route);
+        }
+        for (String routeId : routeIds) {
+            if (!routeMap.containsKey(routeId)) {
+                throw new IllegalArgumentException("Route not found: " + routeId);
+            }
+        }
+        List<GatewayRoute> nonRoot = new ArrayList<>();
+        List<GatewayRoute> root = new ArrayList<>();
+        for (GatewayRoute route : allRoutes) {
+            if (PathPatternUtils.isRootPath(route.getPathPattern())) {
+                root.add(route);
+            } else {
+                nonRoot.add(route);
+            }
+        }
+        Map<String, Integer> orderMap = new HashMap<>();
+        int order = 0;
+        for (String routeId : routeIds) {
+            GatewayRoute route = routeMap.get(routeId);
+            if (route != null && !PathPatternUtils.isRootPath(route.getPathPattern())) {
+                orderMap.put(routeId, order++);
+            }
+        }
+        for (GatewayRoute route : nonRoot) {
+            if (!orderMap.containsKey(route.getRouteId())) {
+                orderMap.put(route.getRouteId(), order++);
+            }
+        }
+        for (GatewayRoute route : root) {
+            orderMap.put(route.getRouteId(), order++);
+        }
+        String updatedAt = now();
+        for (Map.Entry<String, Integer> entry : orderMap.entrySet()) {
+            GatewayRoute route = routeMap.get(entry.getKey());
+            route.setSortOrder(entry.getValue());
+            route.setUpdatedAt(updatedAt);
+            routeMapper.updateById(route);
+        }
+        refreshRuntime();
+    }
+
     private RouteCreateRequest toCreateRequest(RouteResponse response) {
         RouteCreateRequest request = new RouteCreateRequest();
         request.setRouteId(response.getRouteId());
         request.setName(response.getName());
         request.setPathPattern(response.getPathPattern());
+        request.setPathMatchType(response.getPathMatchType());
+        request.setSortOrder(response.getSortOrder());
         request.setProtocol(response.getProtocol());
         request.setStripPrefix(response.getStripPrefix());
         request.setRewritePathRegex(response.getRewritePathRegex());
@@ -250,7 +318,7 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
     }
 
     private void validateRouteRequest(RouteCreateRequest request) {
-        RoutePathValidator.validateRoutePath(request.getPathPattern());
+        RoutePathValidator.validateRoutePath(request.getPathPattern(), request.getPathMatchType());
         RoutePathValidator.validateAuthExcludePaths(request.getAuthExcludePaths());
         if (StringUtils.hasText(request.getRewritePathRegex())) {
             if (request.getRewritePathReplacement() == null) {
@@ -334,6 +402,7 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
         route.setRouteId(request.getRouteId());
         route.setName(request.getName());
         route.setPathPattern(request.getPathPattern());
+        route.setPathMatchType(normalizePathMatchType(request.getPathMatchType()));
         route.setProtocol(defaultString(request.getProtocol(), "HTTP"));
         route.setStripPrefix(request.getStripPrefix() == null ? 0 : request.getStripPrefix());
         if (StringUtils.hasText(request.getRewritePathRegex())) {
@@ -412,6 +481,8 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
                 .routeId(route.getRouteId())
                 .name(route.getName())
                 .pathPattern(route.getPathPattern())
+                .pathMatchType(route.getPathMatchType())
+                .sortOrder(route.getSortOrder())
                 .protocol(route.getProtocol())
                 .stripPrefix(route.getStripPrefix())
                 .rewritePathRegex(route.getRewritePathRegex())
@@ -488,5 +559,38 @@ public class GatewayRouteConfigServiceImpl implements IGatewayRouteConfigService
 
     private String now() {
         return LocalDateTime.now().format(TIME_FORMAT);
+    }
+
+    private int resolveSortOrderForCreate(RouteCreateRequest request) {
+        if (request.getSortOrder() != null) {
+            return request.getSortOrder();
+        }
+        if (PathPatternUtils.isRootPath(request.getPathPattern())) {
+            Integer max = routeMapper.selectList(new LambdaQueryWrapper<>()).stream()
+                    .map(GatewayRoute::getSortOrder)
+                    .filter(v -> v != null)
+                    .max(Integer::compareTo)
+                    .orElse(-1);
+            return max + 1;
+        }
+        List<GatewayRoute> routes = routeMapper.selectList(new LambdaQueryWrapper<>());
+        int maxNonRoot = routes.stream()
+                .filter(r -> !PathPatternUtils.isRootPath(r.getPathPattern()))
+                .map(GatewayRoute::getSortOrder)
+                .filter(v -> v != null)
+                .max(Integer::compareTo)
+                .orElse(-1);
+        return maxNonRoot + 1;
+    }
+
+    private String normalizePathMatchType(String value) {
+        if (!StringUtils.hasText(value)) {
+            return PathMatchType.PREFIX.name();
+        }
+        try {
+            return PathMatchType.valueOf(value.trim().toUpperCase()).name();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid pathMatchType: " + value);
+        }
     }
 }

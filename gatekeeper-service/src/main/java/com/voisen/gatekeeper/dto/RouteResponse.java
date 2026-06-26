@@ -21,6 +21,10 @@ public class RouteResponse {
     private String name;
     /** 匹配路径模式 */
     private String pathPattern;
+    /** 路径匹配方式 */
+    private String pathMatchType;
+    /** 路由排序序号 */
+    private Integer sortOrder;
     /** 协议类型 */
     private String protocol;
     /** 转发前剥离的路径前缀层数 */

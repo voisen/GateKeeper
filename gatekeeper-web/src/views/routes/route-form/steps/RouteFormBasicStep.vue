@@ -1,8 +1,49 @@
 <script setup lang="ts">
 import FormTip from '@/components/FormTip.vue'
 import { useRouteFormContext } from '../routeFormContext'
+import type { PathMatchType } from '@/types'
 
 const { form, isEdit } = useRouteFormContext()
+
+const pathMatchOptions: { value: PathMatchType; label: string; tip: string; placeholder: string }[] = [
+  {
+    value: 'PREFIX',
+    label: '前缀匹配',
+    tip: '对应 nginx location /prefix/，匹配以该路径开头的请求',
+    placeholder: '/api/',
+  },
+  {
+    value: 'PREFIX_PRIORITY',
+    label: '前缀优先 (^~)',
+    tip: '对应 nginx location ^~ /prefix/，前缀命中后不再尝试正则',
+    placeholder: '/static/',
+  },
+  {
+    value: 'EXACT',
+    label: '精确匹配 (=)',
+    tip: '对应 nginx location = /path，仅匹配完全相同的路径',
+    placeholder: '/health',
+  },
+  {
+    value: 'REGEX',
+    label: '正则匹配 (~)',
+    tip: '对应 nginx location ~ pattern，区分大小写',
+    placeholder: '^/files/.*\\.pdf$',
+  },
+  {
+    value: 'REGEX_IGNORE_CASE',
+    label: '正则匹配 (~*)',
+    tip: '对应 nginx location ~* pattern，忽略大小写',
+    placeholder: '^/assets/.*\\.(js|css)$',
+  },
+]
+
+const activeMatchOption = () =>
+  pathMatchOptions.find((item) => item.value === form.pathMatchType) || pathMatchOptions[0]
+
+function onMatchTypeChange(value: PathMatchType) {
+  form.pathMatchType = value
+}
 </script>
 
 <template>
@@ -25,14 +66,23 @@ const { form, isEdit } = useRouteFormContext()
         </el-form-item>
       </el-col>
       <el-col :span="24">
+        <el-form-item prop="pathMatchType">
+          <template #label>
+            <FormTip label="匹配方式" tip="与 nginx location 修饰符一致，决定路径如何参与匹配" />
+          </template>
+          <el-radio-group :model-value="form.pathMatchType || 'PREFIX'" @change="onMatchTypeChange">
+            <el-radio-button v-for="item in pathMatchOptions" :key="item.value" :value="item.value">
+              {{ item.label }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+      </el-col>
+      <el-col :span="24">
         <el-form-item prop="pathPattern">
           <template #label>
-            <FormTip
-              label="路径匹配"
-              tip="Ant 风格路径，如 /api/user/** 表示匹配该前缀下所有请求"
-            />
+            <FormTip :label="'路径规则'" :tip="activeMatchOption().tip" />
           </template>
-          <el-input v-model="form.pathPattern" placeholder="/api/user/**" />
+          <el-input v-model="form.pathPattern" :placeholder="activeMatchOption().placeholder" />
         </el-form-item>
       </el-col>
       <el-col :span="24">

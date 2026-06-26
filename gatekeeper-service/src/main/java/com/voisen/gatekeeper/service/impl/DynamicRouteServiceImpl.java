@@ -3,11 +3,13 @@ package com.voisen.gatekeeper.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.voisen.gatekeeper.constant.GatewayConstants;
 import com.voisen.gatekeeper.entity.GatewayRoute;
+import com.voisen.gatekeeper.enums.PathMatchType;
 import com.voisen.gatekeeper.enums.ProtocolType;
 import com.voisen.gatekeeper.mapper.GatewayRouteMapper;
 import com.voisen.gatekeeper.model.RouteRuntimeConfig;
 import com.voisen.gatekeeper.service.IDynamicRouteService;
 import com.voisen.gatekeeper.service.IRouteConfigCache;
+import com.voisen.gatekeeper.util.PathPatternUtils;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,7 @@ import reactor.core.publisher.Mono;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +62,7 @@ public class DynamicRouteServiceImpl implements IDynamicRouteService {
                 .flatMap(def -> routeWriter.delete(Mono.just(def.getId())))
                 .thenMany(Flux.defer(this::loadRouteDefinitions))
                 .flatMap(def -> routeWriter.save(Mono.just(def))
-                        .doOnSuccess(v -> log.info("Registered route '{}'", def.getId())))
+                        .doOnSuccess(v -> log.info("Registered route '{}' order={}", def.getId(), def.getOrder())))
                 .then(Mono.fromRunnable(() -> eventPublisher.publishEvent(new RefreshRoutesEvent(this))))
                 .subscribe(
                         null,
@@ -71,22 +74,48 @@ public class DynamicRouteServiceImpl implements IDynamicRouteService {
     private Flux<RouteDefinition> loadRouteDefinitions() {
         List<GatewayRoute> routes = routeMapper.selectList(
                 new LambdaQueryWrapper<GatewayRoute>().eq(GatewayRoute::getEnabled, 1));
+        routes.sort(routeMatchComparator());
+
         List<RouteDefinition> definitions = new ArrayList<>();
+        int order = 0;
         for (GatewayRoute route : routes) {
             RouteRuntimeConfig config = routeConfigCache.getByRouteId(route.getRouteId());
             if (config == null) {
                 continue;
             }
-            definitions.add(buildRouteDefinition(config));
+            RouteDefinition routeDef = buildRouteDefinition(config);
+            routeDef.setOrder(order++);
+            definitions.add(routeDef);
         }
         return Flux.fromIterable(definitions);
+    }
+
+    /**
+     * 按 nginx 语义排序：用户自定义顺序优先，{@code /} 兜底路由始终最后。
+     * {@code /gatekeeper-admin} 由静态资源路由单独处理，不在此列表中。
+     */
+    static Comparator<GatewayRoute> routeMatchComparator() {
+        return (a, b) -> {
+            boolean aRoot = PathPatternUtils.isRootPath(a.getPathPattern());
+            boolean bRoot = PathPatternUtils.isRootPath(b.getPathPattern());
+            if (aRoot != bRoot) {
+                return aRoot ? 1 : -1;
+            }
+            int sortA = a.getSortOrder() == null ? 0 : a.getSortOrder();
+            int sortB = b.getSortOrder() == null ? 0 : b.getSortOrder();
+            int cmp = Integer.compare(sortA, sortB);
+            if (cmp != 0) {
+                return cmp;
+            }
+            return Long.compare(a.getId(), b.getId());
+        };
     }
 
     private RouteDefinition buildRouteDefinition(RouteRuntimeConfig config) {
         RouteDefinition routeDef = new RouteDefinition();
         routeDef.setId(config.getRouteId());
         routeDef.setUri(URI.create(GatewayConstants.PLACEHOLDER_URI));
-        routeDef.setPredicates(List.of(new PredicateDefinition("Path=" + expandPathPattern(config.getPathPattern()))));
+        routeDef.setPredicates(buildPredicates(config));
         routeDef.setEnabled(config.isEnabled());
         routeDef.setMetadata(buildRouteMetadata(config));
 
@@ -97,7 +126,6 @@ public class DynamicRouteServiceImpl implements IDynamicRouteService {
         if (config.isAuthEnabled()) {
             filters.add(new FilterDefinition("RouteAuth"));
         }
-        // StripPrefix 必须在 LoadBalance 之前执行，确保上游 URL 使用重写后的路径
         if (config.getStripPrefix() != null && config.getStripPrefix() > 0) {
             filters.add(new FilterDefinition("StripPrefix=" + config.getStripPrefix()));
         }
@@ -118,21 +146,21 @@ public class DynamicRouteServiceImpl implements IDynamicRouteService {
         return routeDef;
     }
 
-    /**
-     * Spring Path 谓词中 {@code /route/**} 不匹配无尾斜杠的 {@code /route}，需显式加入路由根路径。
-     */
-    private String expandPathPattern(String pathPattern) {
-        if (!StringUtils.hasText(pathPattern)) {
-            return pathPattern;
+    private List<PredicateDefinition> buildPredicates(RouteRuntimeConfig config) {
+        PathMatchType matchType = config.getPathMatchType() == null ? PathMatchType.PREFIX : config.getPathMatchType();
+        String pattern = config.getPathPattern();
+        if (matchType == PathMatchType.REGEX || matchType == PathMatchType.REGEX_IGNORE_CASE) {
+            PredicateDefinition predicate = new PredicateDefinition();
+            predicate.setName("RegexPath");
+            predicate.addArg("pattern", pattern);
+            predicate.addArg("ignoreCase", String.valueOf(matchType == PathMatchType.REGEX_IGNORE_CASE));
+            return List.of(predicate);
         }
-        String pattern = pathPattern.trim();
-        if (pattern.endsWith("/**")) {
-            String prefix = pattern.substring(0, pattern.length() - 3);
-            if (StringUtils.hasText(prefix) && !prefix.endsWith("/")) {
-                return prefix + "," + pattern;
-            }
-        }
-        return pattern;
+        PredicateDefinition predicate = new PredicateDefinition();
+        predicate.setName("NginxPath");
+        predicate.addArg("pattern", pattern);
+        predicate.addArg("matchType", matchType.name());
+        return List.of(predicate);
     }
 
     private Map<String, Object> buildRouteMetadata(RouteRuntimeConfig config) {

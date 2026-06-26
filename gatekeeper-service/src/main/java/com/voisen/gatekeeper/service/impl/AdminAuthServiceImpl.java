@@ -10,7 +10,9 @@ import com.voisen.gatekeeper.dto.LoginResponse;
 import com.voisen.gatekeeper.dto.SetupRequest;
 import com.voisen.gatekeeper.entity.GatewayAdminSession;
 import com.voisen.gatekeeper.entity.GatewayAdminUser;
+import com.voisen.gatekeeper.exception.LoginRateLimitedException;
 import com.voisen.gatekeeper.exception.UnauthorizedException;
+import com.voisen.gatekeeper.service.IAdminLoginLogService;
 import com.voisen.gatekeeper.mapper.GatewayAdminSessionMapper;
 import com.voisen.gatekeeper.security.AdminPasswordEncoder;
 import com.voisen.gatekeeper.service.AdminLoginRateLimiter;
@@ -43,6 +45,7 @@ public class AdminAuthServiceImpl implements IAdminAuthService {
     private final AdminProperties adminProperties;
     private final AdminLoginRateLimiter loginRateLimiter;
     private final AdminPasswordEncoder passwordEncoder;
+    private final IAdminLoginLogService loginLogService;
 
 
     private static final Logger AUDIT_LOG = LogManager.getLogger("GATEWAY_ADMIN_AUDIT");
@@ -50,29 +53,36 @@ public class AdminAuthServiceImpl implements IAdminAuthService {
     @Override
     @Transactional
     public LoginResult login(LoginRequest request, String clientIp) {
-        // 1. 频率限制：同一 IP 3 秒内只能请求一次
-        loginRateLimiter.checkRateLimit(clientIp);
-        loginRateLimiter.recordAttempt(clientIp);
-
-        // 2. 失败次数锁定检查
-        loginRateLimiter.checkAllowed(clientIp);
+        try {
+            loginRateLimiter.checkRateLimit(clientIp);
+            loginRateLimiter.recordAttempt(clientIp);
+            loginRateLimiter.checkAllowed(clientIp);
+        } catch (LoginRateLimitedException e) {
+            loginLogService.recordFailure(request.getUsername(), e.getMessage(), clientIp);
+            throw e;
+        }
 
         if (adminUserService.isSetupRequired()) {
+            loginLogService.recordFailure(request.getUsername(), "Initial setup required", clientIp);
             throw new UnauthorizedException("Initial setup required");
         }
         GatewayAdminUser user = adminUserService.findByUsername(request.getUsername());
         if (user == null || user.getEnabled() == null || user.getEnabled() != 1) {
             loginRateLimiter.onFailure(clientIp);
             AUDIT_LOG.warn("login failed ip={} username={} reason={}", clientIp, request.getUsername(), "Invalid username or password");
+            loginLogService.recordFailure(request.getUsername(), "Invalid username or password", clientIp);
             throw new UnauthorizedException("Invalid username or password");
         }
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordSalt(), user.getPasswordHash())) {
             loginRateLimiter.onFailure(clientIp);
             AUDIT_LOG.warn("login failed ip={} username={} reason={}", clientIp, request.getUsername(), "Invalid username or password");
+            loginLogService.recordFailure(request.getUsername(), "Invalid username or password", clientIp);
             throw new UnauthorizedException("Invalid username or password");
         }
         loginRateLimiter.onSuccess(clientIp);
-        return createSessionForUser(user, clientIp);
+        LoginResult result = createSessionForUser(user, clientIp);
+        loginLogService.recordSuccess(user.getUsername(), clientIp);
+        return result;
     }
 
     @Override
@@ -163,7 +173,10 @@ public class AdminAuthServiceImpl implements IAdminAuthService {
         }
         AdminUserResponse user = adminUserService.setupInitialAdmin(
                 request.getUsername(), request.getPassword());
-        return createSessionForUser(adminUserService.findByIdOrThrow(user.getId()), clientIp);
+        GatewayAdminUser adminUser = adminUserService.findByIdOrThrow(user.getId());
+        LoginResult result = createSessionForUser(adminUser, clientIp);
+        loginLogService.recordSuccess(adminUser.getUsername(), clientIp);
+        return result;
     }
 
     @Override

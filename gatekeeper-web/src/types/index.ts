@@ -82,6 +82,28 @@ export interface SetupStatus {
   setupRequired: boolean
 }
 
+export type PathMatchType =
+  | 'PREFIX'
+  | 'EXACT'
+  | 'PREFIX_PRIORITY'
+  | 'REGEX'
+  | 'REGEX_IGNORE_CASE'
+
+export interface AdminLoginLog {
+  id: number
+  username: string
+  success: boolean
+  reason?: string
+  clientIp?: string
+  createdAt: string
+}
+
+export interface LogFileInfo {
+  name: string
+  sizeBytes: number
+  lastModified: string
+}
+
 export interface RouteBackend {
   id?: number
   uri: string
@@ -101,6 +123,8 @@ export interface Route {
   routeId: string
   name: string
   pathPattern: string
+  pathMatchType?: PathMatchType
+  sortOrder?: number
   protocol: string
   stripPrefix: number
   rewritePathRegex?: string
@@ -137,6 +161,8 @@ export interface RouteCreatePayload {
   routeId: string
   name?: string
   pathPattern: string
+  pathMatchType?: PathMatchType
+  sortOrder?: number
   protocol?: string
   stripPrefix?: number
   rewritePathRegex?: string

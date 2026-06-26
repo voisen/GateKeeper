@@ -7,6 +7,7 @@ import com.voisen.gatekeeper.entity.GatewayRoute;
 import com.voisen.gatekeeper.entity.GatewayRouteBackend;
 import com.voisen.gatekeeper.enums.AuthType;
 import com.voisen.gatekeeper.enums.LoadBalanceMode;
+import com.voisen.gatekeeper.enums.PathMatchType;
 import com.voisen.gatekeeper.enums.ProtocolType;
 import com.voisen.gatekeeper.mapper.GatewayErrorConfigMapper;
 import com.voisen.gatekeeper.mapper.GatewayRouteBackendMapper;
@@ -118,6 +119,8 @@ public class RouteConfigCacheImpl implements IRouteConfigCache {
                 .id(route.getId())
                 .routeId(route.getRouteId())
                 .pathPattern(route.getPathPattern())
+                .pathMatchType(parsePathMatchType(route.getPathMatchType()))
+                .sortOrder(route.getSortOrder())
                 .protocol(parseEnum(route.getProtocol(), ProtocolType.HTTP))
                 .stripPrefix(route.getStripPrefix() == null ? 0 : route.getStripPrefix())
                 .rewritePathRegex(resolveRewriteRegex(route))
@@ -218,5 +221,9 @@ public class RouteConfigCacheImpl implements IRouteConfigCache {
         } catch (IllegalArgumentException e) {
             return defaultValue;
         }
+    }
+
+    private PathMatchType parsePathMatchType(String value) {
+        return parseEnum(value, PathMatchType.PREFIX);
     }
 }

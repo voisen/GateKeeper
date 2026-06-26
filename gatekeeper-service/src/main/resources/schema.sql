@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS gateway_route (
     route_id        TEXT    NOT NULL UNIQUE,
     name            TEXT,
     path_pattern    TEXT    NOT NULL,
+    path_match_type TEXT    NOT NULL DEFAULT 'PREFIX',
+    sort_order      INTEGER NOT NULL DEFAULT 0,
     protocol        TEXT    NOT NULL DEFAULT 'HTTP',
     strip_prefix    INTEGER NOT NULL DEFAULT 0,
     rewrite_path_from TEXT,
@@ -86,3 +88,14 @@ CREATE TABLE IF NOT EXISTS gateway_system_settings (
 
 INSERT OR IGNORE INTO gateway_system_settings (id, client_ip_source_mode, client_ip_header_names, updated_at)
 VALUES (1, 'REMOTE', '[]', datetime('now'));
+
+CREATE TABLE IF NOT EXISTS gateway_admin_login_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    username    TEXT,
+    success     INTEGER NOT NULL,
+    reason      TEXT,
+    client_ip   TEXT,
+    created_at  TEXT    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_gateway_admin_login_log_created ON gateway_admin_login_log(created_at);

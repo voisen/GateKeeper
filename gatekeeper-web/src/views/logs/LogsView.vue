@@ -25,6 +25,7 @@ let resizeObserver: ResizeObserver | null = null
 const loggerOptions = [
   { label: '全部', value: 'all' },
   { label: '管理审计', value: 'GATEWAY_ADMIN_AUDIT' },
+  { label: '登录日志', value: 'GATEWAY_ADMIN_LOGIN' },
   { label: '转发访问', value: 'GATEWAY_ACCESS' },
   { label: '应用日志', value: 'com.zc.map' },
 ]

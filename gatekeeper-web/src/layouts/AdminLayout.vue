@@ -26,6 +26,13 @@ interface MenuItem {
   icon: Component
 }
 
+interface MenuGroup {
+  index: string
+  title: string
+  icon: Component
+  children: { index: string; title: string }[]
+}
+
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
@@ -36,14 +43,36 @@ const menuItems: MenuItem[] = [
   { index: '/', title: '运行概览', icon: HomeFilled },
   { index: '/routes', title: '路由管理', icon: Connection },
   { index: '/error-config', title: '全局错误页', icon: Document },
-  { index: '/settings', title: '系统设置', icon: Setting },
-  { index: '/logs', title: '实时日志', icon: Notebook },
   { index: '/users', title: '用户管理', icon: UserFilled },
 ]
 
-const activeMenu = computed(() => route.path)
+const logMenuGroup: MenuGroup = {
+  index: '/logs',
+  title: '系统日志',
+  icon: Notebook,
+  children: [
+    { index: '/logs/live', title: '实时日志' },
+    { index: '/logs/login', title: '登录日志' },
+    { index: '/logs/download', title: '日志下载' },
+  ],
+}
+
+const settingsMenu: MenuItem = {
+  index: '/settings',
+  title: '系统设置',
+  icon: Setting,
+}
+
+const activeMenu = computed(() => {
+  if (route.path.startsWith('/logs')) {
+    return route.path
+  }
+  return route.path
+})
+
+const logsMenuOpen = computed(() => route.path.startsWith('/logs'))
 const asideWidth = computed(() => (collapsed.value ? '64px' : '200px'))
-const fillHeight = computed(() => Boolean(route.meta.fillHeight))
+const fillHeight = computed(() => Boolean(route.meta.fillHeight || route.path.startsWith('/logs/live')))
 
 async function loadUser() {
   currentUser.value = await getCurrentUser()
@@ -68,6 +97,7 @@ loadUser()
       <el-scrollbar class="menu-scroll">
         <el-menu
           :default-active="activeMenu"
+          :default-openeds="logsMenuOpen ? [logMenuGroup.index] : []"
           :collapse="collapsed"
           :collapse-transition="false"
           router
@@ -76,6 +106,25 @@ loadUser()
           <el-menu-item v-for="item in menuItems" :key="item.index" :index="item.index">
             <el-icon><component :is="item.icon" /></el-icon>
             <template #title>{{ item.title }}</template>
+          </el-menu-item>
+
+          <el-sub-menu :index="logMenuGroup.index">
+            <template #title>
+              <el-icon><component :is="logMenuGroup.icon" /></el-icon>
+              <span>{{ logMenuGroup.title }}</span>
+            </template>
+            <el-menu-item
+              v-for="child in logMenuGroup.children"
+              :key="child.index"
+              :index="child.index"
+            >
+              {{ child.title }}
+            </el-menu-item>
+          </el-sub-menu>
+
+          <el-menu-item :index="settingsMenu.index">
+            <el-icon><component :is="settingsMenu.icon" /></el-icon>
+            <template #title>{{ settingsMenu.title }}</template>
           </el-menu-item>
         </el-menu>
       </el-scrollbar>
