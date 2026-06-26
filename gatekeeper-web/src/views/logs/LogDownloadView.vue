@@ -55,7 +55,7 @@ onMounted(loadFiles)
         <el-table-column label="大小" width="120">
           <template #default="{ row }">{{ formatSize(row.sizeBytes) }}</template>
         </el-table-column>
-        <el-table-column prop="lastModified" label="最后修改" width="180" />
+        <el-table-column prop="lastModified" label="创建时间" width="180" />
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
             <el-button

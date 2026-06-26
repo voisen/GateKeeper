@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Download, Plus, Refresh, Upload, ArrowUp, ArrowDown } from '@element-plus/icons-vue'
+import { Delete, Download, Plus, Refresh, Upload, Sort } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog.vue'
 import {
@@ -12,7 +12,6 @@ import {
   importRoutes,
   listRoutes,
   refreshRoutes,
-  reorderRoutes,
   updateRoute,
   updateRouteStatus,
   type RouteExportDocument,
@@ -20,16 +19,17 @@ import {
 import type { Route, RouteCreatePayload } from '@/types'
 import { tableHeaderStyle } from '@/utils/table'
 import RouteFormDrawer from './RouteFormDrawer.vue'
+import RouteSortDialog from './RouteSortDialog.vue'
 
 const loading = ref(false)
 const refreshing = ref(false)
 const exporting = ref(false)
 const importing = ref(false)
-const reordering = ref(false)
 const routes = ref<Route[]>([])
 const selectedRoutes = ref<Route[]>([])
 const tableRef = ref<{ clearSelection: () => void }>()
 const drawerVisible = ref(false)
+const sortDialogVisible = ref(false)
 const editingRoute = ref<Route | null>(null)
 const deleteDialogVisible = ref(false)
 const deleteTarget = ref<Route | null>(null)
@@ -77,45 +77,6 @@ function pathMatchLabel(type?: string) {
   }
 }
 
-function isRootPath(pattern: string) {
-  const normalized = pattern.trim()
-  return normalized === '/' || normalized === '/**'
-}
-
-function canMoveUp(index: number) {
-  if (index <= 0) return false
-  if (isRootPath(routes.value[index].pathPattern)) return false
-  return true
-}
-
-function canMoveDown(index: number) {
-  if (index >= routes.value.length - 1) return false
-  const current = routes.value[index]
-  const next = routes.value[index + 1]
-  if (isRootPath(current.pathPattern)) return false
-  if (isRootPath(next.pathPattern)) return false
-  return true
-}
-
-async function moveRoute(index: number, direction: -1 | 1) {
-  const targetIndex = index + direction
-  if (targetIndex < 0 || targetIndex >= routes.value.length) return
-  const list = [...routes.value]
-  const temp = list[index]
-  list[index] = list[targetIndex]
-  list[targetIndex] = temp
-  routes.value = list
-  reordering.value = true
-  try {
-    await reorderRoutes(list.map((item) => item.routeId))
-    ElMessage.success('路由顺序已更新')
-  } catch {
-    await loadRoutes()
-  } finally {
-    reordering.value = false
-  }
-}
-
 async function loadRoutes() {
   loading.value = true
   try {
@@ -135,6 +96,10 @@ function openCreate() {
 function openEdit(route: Route) {
   editingRoute.value = route
   drawerVisible.value = true
+}
+
+function openSortDialog() {
+  sortDialogVisible.value = true
 }
 
 async function handleSubmit(payload: RouteCreatePayload, isEdit: boolean) {
@@ -208,24 +173,13 @@ function downloadJson(filename: string, data: unknown) {
 }
 
 async function handleExport() {
-  if (selectedRoutes.value.length === 0) {
-    try {
-      await ElMessageBox.confirm('未选择路由，将导出全部路由配置，是否继续？', '导出配置', {
-        confirmButtonText: '导出全部',
-        cancelButtonText: '取消',
-        type: 'info',
-      })
-    } catch {
-      return
-    }
-  }
+  if (selectedRoutes.value.length === 0) return
 
   exporting.value = true
   try {
     const routeIds = selectedRoutes.value.map((item) => item.routeId)
     const document = await exportRoutes(routeIds)
-    const suffix = routeIds.length > 0 ? `${routeIds.length}-routes` : 'all-routes'
-    downloadJson(`gateway-routes-${suffix}-${Date.now()}.json`, document)
+    downloadJson(`gateway-routes-${routeIds.length}-${Date.now()}.json`, document)
     ElMessage.success(`已导出 ${document.routes.length} 条路由`)
   } finally {
     exporting.value = false
@@ -295,12 +249,15 @@ onMounted(loadRoutes)
       <template #extra>
         <el-button :loading="refreshing" @click="handleRefresh">
           <el-icon><Refresh /></el-icon>
-          刷新运行时
+          刷新
         </el-button>
-        <el-button :loading="exporting" @click="handleExport">
+        <el-button @click="openSortDialog">
+          <el-icon><Sort /></el-icon>
+          排序
+        </el-button>
+        <el-button v-if="selectedRoutes.length > 0" :loading="exporting" @click="handleExport">
           <el-icon><Download /></el-icon>
-          导出配置
-          <span v-if="selectedRoutes.length">({{ selectedRoutes.length }})</span>
+          导出
         </el-button>
         <el-button
           v-if="selectedRoutes.length > 0"
@@ -309,15 +266,15 @@ onMounted(loadRoutes)
           @click="openBatchDelete"
         >
           <el-icon><Delete /></el-icon>
-          批量删除 ({{ selectedRoutes.length }})
+          删除
         </el-button>
         <el-button :loading="importing" @click="openImport">
           <el-icon><Upload /></el-icon>
-          导入配置
+          导入
         </el-button>
         <el-button type="primary" @click="openCreate">
           <el-icon><Plus /></el-icon>
-          新建路由
+          新建
         </el-button>
       </template>
     </PageHeader>
@@ -341,26 +298,6 @@ onMounted(loadRoutes)
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="48" reserve-selection />
-        <el-table-column label="排序" width="72" align="center" fixed="left">
-          <template #default="{ $index }">
-            <div class="sort-actions">
-              <el-button
-                link
-                :disabled="reordering || !canMoveUp($index)"
-                @click="moveRoute($index, -1)"
-              >
-                <el-icon><ArrowUp /></el-icon>
-              </el-button>
-              <el-button
-                link
-                :disabled="reordering || !canMoveDown($index)"
-                @click="moveRoute($index, 1)"
-              >
-                <el-icon><ArrowDown /></el-icon>
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
         <el-table-column prop="routeId" label="路由 ID" min-width="120" show-overflow-tooltip />
         <el-table-column prop="name" label="名称" min-width="100" show-overflow-tooltip />
         <el-table-column label="匹配方式" width="100" align="center">
@@ -421,6 +358,12 @@ onMounted(loadRoutes)
       @submit="handleSubmit"
     />
 
+    <RouteSortDialog
+      v-model:visible="sortDialogVisible"
+      :routes="routes"
+      @saved="loadRoutes"
+    />
+
     <DeleteConfirmDialog
       v-model="deleteDialogVisible"
       :title="batchDeleteMode ? '确认批量删除' : '确认删除'"
@@ -430,17 +373,3 @@ onMounted(loadRoutes)
     />
   </div>
 </template>
-
-<style scoped>
-.sort-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-}
-
-.sort-actions .el-button {
-  padding: 2px;
-  margin: 0;
-}
-</style>

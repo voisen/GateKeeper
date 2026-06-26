@@ -42,7 +42,7 @@ onMounted(loadLogs)
           <el-radio-button value="success">成功</el-radio-button>
           <el-radio-button value="failure">失败</el-radio-button>
         </el-radio-group>
-        <el-button @click="loadLogs">刷新</el-button>
+        <el-button :loading="loading" @click="loadLogs">刷新</el-button>
       </template>
     </PageHeader>
 
@@ -58,7 +58,7 @@ onMounted(loadLogs)
           </template>
         </el-table-column>
         <el-table-column prop="clientIp" label="来源 IP" width="140" show-overflow-tooltip />
-        <el-table-column prop="reason" label="原因" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="reason" label="失败原因" min-width="200" show-overflow-tooltip />
         <template #empty>
           <el-empty description="暂无登录日志" />
         </template>

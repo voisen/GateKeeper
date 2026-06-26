@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -38,12 +39,29 @@ public class LogFileServiceImpl implements ILogFileService {
         try (Stream<Path> stream = Files.list(LOG_DIR)) {
             stream.filter(Files::isRegularFile)
                     .filter(this::isAllowedFile)
-                    .sorted(Comparator.comparing(Path::getFileName))
+                    .sorted(Comparator.comparing(this::fileCreationTime).reversed())
                     .forEach(path -> files.add(toInfo(path)));
         } catch (IOException e) {
             throw new IllegalStateException("Failed to list log files: " + e.getMessage());
         }
         return files;
+    }
+
+    private Instant fileCreationTime(Path path) {
+        try {
+            BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class);
+            Instant created = attrs.creationTime().toInstant();
+            if (created != null) {
+                return created;
+            }
+        } catch (IOException ignored) {
+            // fall through
+        }
+        try {
+            return Files.getLastModifiedTime(path).toInstant();
+        } catch (IOException e) {
+            return Instant.EPOCH;
+        }
     }
 
     @Override
@@ -58,12 +76,12 @@ public class LogFileServiceImpl implements ILogFileService {
     private LogFileInfo toInfo(Path path) {
         try {
             long size = Files.size(path);
-            Instant modified = Files.getLastModifiedTime(path).toInstant();
-            String lastModified = LocalDateTime.ofInstant(modified, ZoneId.systemDefault()).format(TIME_FORMAT);
+            Instant created = fileCreationTime(path);
+            String createdAt = LocalDateTime.ofInstant(created, ZoneId.systemDefault()).format(TIME_FORMAT);
             return LogFileInfo.builder()
                     .name(path.getFileName().toString())
                     .sizeBytes(size)
-                    .lastModified(lastModified)
+                    .lastModified(createdAt)
                     .build();
         } catch (IOException e) {
             throw new IllegalStateException("Failed to read log file metadata: " + path, e);

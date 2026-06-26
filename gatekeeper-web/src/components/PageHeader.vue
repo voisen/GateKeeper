@@ -50,5 +50,10 @@ const description = computed(() => (route.meta.description as string) || '')
 
 .page-extra {
   flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>
