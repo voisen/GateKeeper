@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Rank } from '@element-plus/icons-vue'
+import { Rank, QuestionFilled } from '@element-plus/icons-vue'
 import { reorderRoutes } from '@/api/routes'
 import type { Route } from '@/types'
 
@@ -94,22 +94,31 @@ async function handleSave() {
 <template>
   <el-drawer
     :model-value="visible"
-    title="路由排序"
     direction="rtl"
     size="960px"
     destroy-on-close
     class="route-drawer"
+    :with-header="true"
     @close="close"
   >
+    <template #header>
+      <div class="sort-drawer-header">
+        <span class="sort-drawer-header__title">路由排序</span>
+        <el-tooltip placement="bottom-start" :show-after="200">
+          <template #content>
+            <div class="sort-drawer-tooltip">
+              从上到下依次匹配；「/」兜底路由始终排在最后，不可拖拽。
+              <br />
+              拖拽左侧手柄调整顺序，完成后点击保存。
+            </div>
+          </template>
+          <el-icon class="sort-drawer-header__icon"><QuestionFilled /></el-icon>
+        </el-tooltip>
+      </div>
+    </template>
+
     <div class="route-drawer-shell">
       <div class="sort-panel">
-        <header class="sort-panel-head">
-          <h3 class="sort-panel-title">匹配顺序</h3>
-          <p class="sort-panel-desc">
-            按 nginx 规则从上到下依次匹配；「/」兜底路由始终排在最后。拖拽左侧手柄调整顺序，完成后点击保存。
-          </p>
-        </header>
-
         <div class="sort-panel-scroll">
           <div v-if="sortList.length === 0" class="sort-empty">暂无路由</div>
 
@@ -186,30 +195,11 @@ async function handleSave() {
   background: var(--el-bg-color);
 }
 
-.sort-panel-head {
-  flex-shrink: 0;
-  padding: 20px 24px 0;
-}
-
-.sort-panel-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sort-panel-desc {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--el-text-color-secondary);
-}
-
 .sort-panel-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 24px 12px;
+  padding: 16px 20px 12px;
 }
 
 .sort-empty {
@@ -323,5 +313,28 @@ async function handleSave() {
   flex-direction: column;
   padding: 0 16px 12px;
   overflow: hidden;
+}
+
+.sort-drawer-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sort-drawer-header__title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.sort-drawer-header__icon {
+  font-size: 15px;
+  color: var(--el-text-color-placeholder);
+  cursor: help;
+}
+
+.sort-drawer-tooltip {
+  max-width: 280px;
+  line-height: 1.6;
 }
 </style>
