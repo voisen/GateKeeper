@@ -1,6 +1,9 @@
 package com.voisen.gatekeeper.service.impl;
 
+import cn.hutool.core.date.DateTime;
+import cn.hutool.core.date.DateUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.voisen.gatekeeper.dto.AdminLoginLogResponse;
 import com.voisen.gatekeeper.entity.GatewayAdminLoginLog;
@@ -16,6 +19,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -31,17 +35,22 @@ public class AdminLoginLogServiceImpl implements IAdminLoginLogService {
     private final GatewayAdminLoginLogMapper loginLogMapper;
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordSuccess(String username, String clientIp) {
         persist(username, true, null, clientIp);
         LOGIN_LOG.info("login success ip={} username={}", clientIp, username);
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailure(String username, String reason, String clientIp) {
         persist(username, false, reason, clientIp);
         LOGIN_LOG.warn("login failed ip={} username={} reason={}", clientIp, safeUsername(username), reason);
+    }
+
+
+    private void cleanLoginLogs(){
+        DateTime dateTime = DateUtil.offsetMonth(new Date(), -6);
+        loginLogMapper.delete(Wrappers.lambdaQuery(GatewayAdminLoginLog.class)
+                .lt(GatewayAdminLoginLog::getCreatedAt, dateTime));
     }
 
     @Override
@@ -58,6 +67,7 @@ public class AdminLoginLogServiceImpl implements IAdminLoginLogService {
     }
 
     private void persist(String username, boolean success, String reason, String clientIp) {
+        cleanLoginLogs();
         GatewayAdminLoginLog log = new GatewayAdminLoginLog();
         log.setUsername(StringUtils.hasText(username) ? username.trim() : null);
         log.setSuccess(success ? 1 : 0);
