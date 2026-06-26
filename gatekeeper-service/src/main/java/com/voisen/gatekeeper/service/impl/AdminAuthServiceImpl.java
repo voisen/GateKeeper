@@ -51,14 +51,12 @@ public class AdminAuthServiceImpl implements IAdminAuthService {
     private static final Logger AUDIT_LOG = LogManager.getLogger("GATEWAY_ADMIN_AUDIT");
 
     @Override
-    @Transactional
     public LoginResult login(LoginRequest request, String clientIp) {
         try {
             loginRateLimiter.checkRateLimit(clientIp);
             loginRateLimiter.recordAttempt(clientIp);
             loginRateLimiter.checkAllowed(clientIp);
         } catch (LoginRateLimitedException e) {
-            loginLogService.recordFailure(request.getUsername(), e.getMessage(), clientIp);
             throw e;
         }
 
@@ -86,7 +84,6 @@ public class AdminAuthServiceImpl implements IAdminAuthService {
     }
 
     @Override
-    @Transactional
     public void logout(String token) {
         if (!StringUtils.hasText(token)) {
             return;
@@ -102,7 +99,6 @@ public class AdminAuthServiceImpl implements IAdminAuthService {
     }
 
     @Override
-    @Transactional
     public void changePassword(String token, ChangePasswordRequest request) {
         AdminSession session = requireSession(token);
         adminUserService.changePassword(session.userId(), request);
@@ -180,7 +176,6 @@ public class AdminAuthServiceImpl implements IAdminAuthService {
     }
 
     @Override
-    @Transactional
     public int cleanupExpiredSessions() {
         String now = adminUserService.currentTime();
         return sessionMapper.delete(new LambdaQueryWrapper<GatewayAdminSession>()
