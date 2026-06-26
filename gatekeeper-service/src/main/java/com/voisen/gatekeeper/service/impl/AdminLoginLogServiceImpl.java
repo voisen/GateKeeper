@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -29,12 +31,14 @@ public class AdminLoginLogServiceImpl implements IAdminLoginLogService {
     private final GatewayAdminLoginLogMapper loginLogMapper;
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordSuccess(String username, String clientIp) {
         persist(username, true, null, clientIp);
         LOGIN_LOG.info("login success ip={} username={}", clientIp, username);
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailure(String username, String reason, String clientIp) {
         persist(username, false, reason, clientIp);
         LOGIN_LOG.warn("login failed ip={} username={} reason={}", clientIp, safeUsername(username), reason);

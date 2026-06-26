@@ -143,16 +143,19 @@ async function handleSave() {
                 <el-icon><Rank /></el-icon>
               </span>
               <div class="sort-main">
-                <div class="sort-title">
-                  <span class="sort-id">{{ route.routeId }}</span>
-                  <span v-if="route.name" class="sort-name">{{ route.name }}</span>
+                <span class="sort-id">{{ route.routeId }}</span>
+                <template v-if="route.name">
+                  <span class="sort-dot">·</span>
+                  <span class="sort-name">{{ route.name }}</span>
+                </template>
+                <el-tag class="sort-match" size="small" type="info">
+                  {{ pathMatchLabel(route.pathMatchType) }}
+                </el-tag>
+                <span class="sort-path">{{ route.pathPattern }}</span>
+                <span v-if="isRootPath(route.pathPattern) || !route.enabled" class="sort-badges">
                   <el-tag v-if="isRootPath(route.pathPattern)" size="small" type="info">兜底</el-tag>
                   <el-tag v-if="!route.enabled" size="small" type="info">禁用</el-tag>
-                </div>
-                <div class="sort-path">
-                  <el-tag size="small" type="info">{{ pathMatchLabel(route.pathMatchType) }}</el-tag>
-                  <span>{{ route.pathPattern }}</span>
-                </div>
+                </span>
               </div>
             </li>
           </ul>
@@ -199,11 +202,11 @@ async function handleSave() {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 20px 12px;
+  padding: 8px 10px;
 }
 
 .sort-empty {
-  padding: 48px 0;
+  padding: 32px 0;
   text-align: center;
   color: var(--el-text-color-secondary);
 }
@@ -217,13 +220,18 @@ async function handleSave() {
 .sort-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--el-border-radius-base);
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   background: var(--el-bg-color);
   transition: box-shadow 0.15s, opacity 0.15s;
+}
+
+.sort-item:last-child {
+  margin-bottom: 0;
 }
 
 .sort-item--dragging {
@@ -239,10 +247,10 @@ async function handleSave() {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
+  width: 20px;
+  flex-shrink: 0;
   color: var(--el-text-color-secondary);
   cursor: grab;
-  flex-shrink: 0;
 }
 
 .sort-handle--disabled {
@@ -251,42 +259,62 @@ async function handleSave() {
 }
 
 .sort-main {
-  min-width: 0;
-  flex: 1;
-}
-
-.sort-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .sort-id {
+  flex-shrink: 0;
   font-weight: 600;
-  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.sort-dot {
+  flex-shrink: 0;
+  color: var(--el-text-color-placeholder);
 }
 
 .sort-name {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.sort-path {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--el-text-color-secondary);
+}
+
+.sort-match {
+  flex-shrink: 0;
+}
+
+.sort-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--el-text-color-regular);
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 12px;
+}
+
+.sort-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .route-drawer-footer {
   flex-shrink: 0;
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
@@ -299,11 +327,14 @@ async function handleSave() {
 
 .route-drawer {
   --el-drawer-padding-primary: 16px;
+  display: flex;
+  flex-direction: column;
 }
 
 .route-drawer :deep(.el-drawer__header) {
   margin-bottom: 0;
-  padding: 14px 16px 12px;
+  padding: 12px 16px 10px;
+  flex-shrink: 0;
 }
 
 .route-drawer :deep(.el-drawer__body) {
@@ -311,7 +342,7 @@ async function handleSave() {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 16px 12px;
+  padding: 0 16px 10px;
   overflow: hidden;
 }
 
